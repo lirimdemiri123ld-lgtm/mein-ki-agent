@@ -645,14 +645,56 @@
     const d = $('deck');
     if (d.classList.contains('is-wait')) { d.classList.remove('is-wait'); void d.offsetWidth; d.classList.add('is-spin'); }
   }, { threshold: 0.45 }).observe($('deck'));
+  // Clip als Einzelbilder: Scrollen spielt ihn ab. Erst jedes achte Bild laden, dann die Lücken füllen;
+  // gezeichnet wird immer das nächstgelegene Bild, das schon da ist.
+  const CLIP = { count: 62, path: (i) => `img/clip/f${String(i).padStart(3, '0')}.webp` };
+  const clip = { frames: new Array(CLIP.count).fill(null), shown: -1, ctx: null };
+  function drawClip(p) {
+    const want = Math.round(p * (CLIP.count - 1));
+    let pick = -1;
+    for (let d = 0; d < CLIP.count && pick < 0; d++) {
+      if (clip.frames[want - d]) pick = want - d; else if (clip.frames[want + d]) pick = want + d;
+    }
+    if (pick < 0 || pick === clip.shown) return;
+    const c = $('clip');
+    if (!clip.ctx) clip.ctx = c.getContext('2d');
+    clip.ctx.clearRect(0, 0, c.width, c.height);
+    clip.ctx.drawImage(clip.frames[pick], 0, 0, c.width, c.height);
+    clip.shown = pick;
+    $('fridge').classList.add('is-live');
+  }
+  function loadClip() {
+    const order = [];
+    for (const step of [8, 4, 2, 1]) for (let i = 0; i < CLIP.count; i += step) if (!order.includes(i)) order.push(i);
+    if (!order.includes(CLIP.count - 1)) order.splice(1, 0, CLIP.count - 1);
+    let next = 0;
+    const one = () => {
+      if (next >= order.length) return;
+      const i = order[next++], img = new Image();
+      img.decoding = 'async';
+      img.onload = () => { clip.frames[i] = img; clip.shown = -1; paintIntro(); one(); };
+      img.onerror = one;
+      img.src = CLIP.path(i);
+    };
+    for (let k = 0; k < 4; k++) one();
+  }
+  function paintIntro() {
+    const intro = $('intro'), pin = $('introPin');
+    const scrub = intro.offsetHeight - pin.offsetHeight, top = -intro.getBoundingClientRect().top;
+    const p = scrub > 4 ? Math.min(1, Math.max(0, top / scrub)) : 0;
+    intro.style.setProperty('--s', Math.min(1, Math.max(0, (top - Math.max(0, scrub)) / (pin.offsetHeight * 0.7))).toFixed(3));
+    if (scrub > 4) drawClip(p);
+  }
   window.addEventListener('scroll', () => {
     if (introRaf) return;
-    introRaf = requestAnimationFrame(() => {
-      introRaf = 0;
-      const intro = $('intro'), h = intro.offsetHeight || 1;
-      intro.style.setProperty('--s', Math.min(1, Math.max(0, window.scrollY / (h * 0.85))).toFixed(3));
-    });
+    introRaf = requestAnimationFrame(() => { introRaf = 0; paintIntro(); });
   }, { passive: true });
+  window.addEventListener('resize', paintIntro);
+  // Nur mit Bewegung und genug Platz in der Höhe; sonst bleibt der Kühlschrank ein ruhiges Bild
+  if (!calm() && window.innerHeight >= 560) {
+    $('intro').classList.add('is-scrub');
+    setTimeout(loadClip, 400);
+  }
   $('cueBtn').addEventListener('click', () => ($('tabs').hidden ? $('deck') : $('tabs')).scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }));
   const tiltTo = (rx, ry) => { const f = $('fridge'); f.style.setProperty('--rx', `${rx.toFixed(2)}deg`); f.style.setProperty('--ry', `${ry.toFixed(2)}deg`); };
   const clampTo = (v, m) => Math.max(-m, Math.min(m, v));

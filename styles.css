@@ -66,7 +66,7 @@ main { flex: 1; padding-bottom: 28px; }
    Weisse, ruhige Fläche. Die Produkte liegen als runde Teller auf einem Drehteller:
    beim Wischen wandern sie auf einem Bogen und drehen sich mit. Die Farbe des Rings
    und der Schein hinter dem mittleren Teller zeigen, wie dringend das Produkt ist. */
-.stage { position: relative; isolation: isolate; margin: 0 -16px; padding: 0 0 6px; container-type: inline-size; overflow: hidden; }
+.stage { position: relative; isolation: isolate; margin: 0 -16px; padding: 0 0 6px; container-type: inline-size; overflow: clip; }
 .bar {
   position: absolute; z-index: 3; top: 0; left: 0; right: 0;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -79,13 +79,23 @@ main { flex: 1; padding-bottom: 28px; }
   min-height: 40px; padding: 8px 14px; border-radius: 99px;
   border: 1.5px solid var(--ink); background: transparent; font-size: 14px; font-weight: 600;
 }
-/* Auftakt: grosse Schrift, darunter der Kühlschrank als Hauptdarsteller. Beim Scrollen zieht er sich
-   zurück und die Teller kommen; kippt man das Handy, kippt er mit. --s = wie weit weggescrollt (0 bis 1). */
-.intro {
-  position: relative; padding: 70px 20px 14px; text-align: center; overflow: hidden;
+/* Auftakt: grosse Schrift, darunter der Kühlschrank als Hauptdarsteller. Solange man scrollt, bleibt er
+   stehen und die Lebensmittel schweben heraus (Einzelbilder des Clips). Danach zieht er sich zurück und
+   die Teller kommen. Kippt man das Handy, kippt er mit. --s = wie weit er schon weggescrollt ist (0 bis 1). */
+.intro { position: relative; }
+.intro-pin {
+  position: relative; padding: 70px 20px 14px; text-align: center; overflow: clip;
   background: linear-gradient(180deg, #DFD6FA 0%, #EEE9FD 56%, var(--paper) 100%);
 }
-.intro > .ghost { position: absolute; z-index: 3; top: 14px; right: 16px; background: var(--paper); }
+/* Mit Clip: der Auftakt füllt den Bildschirm und bleibt stehen, bis der Clip durchgescrollt ist */
+.intro.is-scrub { height: calc(100svh + 85svh); }
+.intro.is-scrub .intro-pin {
+  position: sticky; top: 0; height: 100svh;
+  display: flex; flex-direction: column; align-items: center; padding-bottom: 108px;
+}
+.intro.is-scrub .fridge { margin: auto 0; left: 0; translate: none; flex: none; }
+.intro.is-scrub .cue { margin-top: 0; }
+.intro-pin > .ghost { position: absolute; z-index: 3; top: 14px; right: 16px; background: var(--paper); }
 .intro h1 {
   position: relative; z-index: 2; margin: 0 auto; max-width: 11ch;
   font-family: var(--font-display); font-variation-settings: "opsz" 144, "wght" 800, "SOFT" 100, "WONK" 0;
@@ -108,11 +118,13 @@ main { flex: 1; padding-bottom: 28px; }
   background: var(--tone); opacity: .7; filter: blur(48px); transition: background-color .6s ease;
 }
 .fridge-in { position: relative; animation: fridge-in 1.2s var(--spring) .12s backwards, bob 6s ease-in-out 1.4s infinite; }
-.fridge img {
+.fridge img, .fridge canvas {
   display: block; width: 100%; height: auto;
-  filter: drop-shadow(0 28px 26px rgb(64 44 120 / .24));
+  filter: drop-shadow(0 26px 22px rgb(64 44 120 / .26));
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .3s ease-out;
 }
+.fridge canvas { position: absolute; inset: 0; height: 100%; }
+.fridge.is-live img { visibility: hidden; }
 .cue {
   position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 8px;
   min-height: 44px; margin-top: -6px; padding: 10px 20px; border: 0; border-radius: 99px;
@@ -417,6 +429,6 @@ dialog.sheet[open] { animation: rise .5s var(--ease-out); }
   .orbit { transform: scale(calc(1.34 - var(--d, 0) * .46)); }
   .intro h1, .hero-sub, .cue { transform: none; opacity: 1; }
   .fridge { transform: none; }
-  .fridge img { transform: none; }
+  .fridge img, .fridge canvas { transform: none; }
   .deck.is-wait .plate { opacity: 1; }
 }

@@ -11,7 +11,7 @@
 <link rel="icon" href="img/app-192.png">
 <link rel="apple-touch-icon" href="img/app-192.png">
 <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
 <div class="app">
@@ -19,13 +19,18 @@
     <section id="viewBestand" aria-labelledby="title">
       <div class="stage" id="stage" data-tone="ok">
         <section class="intro" id="intro">
-          <button type="button" class="ghost" id="manualBtn">Von Hand</button>
-          <h1 id="title">Was ist im Kühlschrank?</h1>
-          <p class="hero-sub" id="heroSub"></p>
-          <div class="fridge" id="fridge" aria-hidden="true">
-            <div class="fridge-in"><img src="img/kuehlschrank.webp" alt="" width="820" height="520" decoding="async"></div>
+          <div class="intro-pin" id="introPin">
+            <button type="button" class="ghost" id="manualBtn">Von Hand</button>
+            <h1 id="title">Was ist im Kühlschrank?</h1>
+            <p class="hero-sub" id="heroSub"></p>
+            <div class="fridge" id="fridge" aria-hidden="true">
+              <div class="fridge-in">
+                <img src="img/kuehlschrank.webp" alt="" width="820" height="513" decoding="async">
+                <canvas id="clip" width="820" height="513"></canvas>
+              </div>
+            </div>
+            <button type="button" class="cue" id="cueBtn">Zeigen</button>
           </div>
-          <button type="button" class="cue" id="cueBtn">Zeigen</button>
         </section>
         <div class="tabs" id="tabs" role="group" aria-label="Welche Produkte zeigen"></div>
         <div class="wheel">
@@ -222,6 +227,6 @@
   </div>
 </dialog>
 
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
