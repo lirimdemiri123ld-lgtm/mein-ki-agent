@@ -45,24 +45,30 @@ for (const [code, e] of Object.entries(out.produkte)) {
   if ((!e.i || !e.n) && !fresh(e.x) && /^\d{8,14}$/.test(code)) need.push(code);
 }
 console.log(`Open Food Facts: ${need.length} Produkte ohne Bild oder Namen werden nachgefragt`);
-let filled = 0, pause = 650;
-for (const [k, code] of need.entries()) {
-  await wait(pause);
-  const e = out.produkte[code];
+// Im Paket über die Suche von Open Food Facts: 40 Artikelnummern pro Anfrage statt einer Anfrage pro Produkt
+let filled = 0;
+const clean = (b) => (Array.isArray(b) ? b.map((x) => String(x).replace(/^[a-z]{2}:/, '')).join(', ') : String(b || '')).trim();
+for (let k = 0; k < need.length; k += 40) {
+  const chunk = need.slice(k, k + 40);
+  await wait(1500);
   try {
-    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?lc=de&fields=product_name,product_name_de,product_name_fr,brands,quantity,image_front_small_url,image_front_url,image_small_url,image_url`, { headers: { 'User-Agent': UA } });
-    if (res.status === 429 || res.status >= 500) { pause = Math.min(4000, pause * 2); await wait(15000); continue; }
-    const p = (await res.json()).product;
-    e.x = today;
-    if (!p) continue;
-    const img = p.image_front_small_url || p.image_small_url || p.image_front_url || p.image_url || '';
-    if (!e.i && /^https:\/\//.test(img)) { e.i = img; filled++; }
-    if (!e.n) e.n = String(p.product_name_de || p.product_name || p.product_name_fr || '').trim();
-    if (!e.b) e.b = String(p.brands || '').trim();
-    if (!e.q) e.q = String(p.quantity || '').trim();
-  } catch (err) { /* Netzfehler: beim nächsten Lauf wieder */ }
-  if ((k + 1) % 100 === 0) console.log(`${k + 1}/${need.length} nachgefragt, ${filled} Bilder gefunden`);
+    const q = encodeURIComponent(`code:(${chunk.join(' OR ')})`);
+    const res = await fetch(`https://search.openfoodfacts.org/search?q=${q}&page_size=60&fields=code,product_name,product_name_de,product_name_fr,brands,quantity,image_front_small_url,image_front_url`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(40000) });
+    if (!res.ok) { console.log(`Paket ${k / 40 + 1}: HTTP ${res.status}`); await wait(8000); continue; }
+    const hits = (await res.json()).hits || [];
+    for (const p of hits) {
+      const e = out.produkte[p.code];
+      if (!e) continue;
+      const img = p.image_front_small_url || p.image_front_url || '';
+      if (!e.i && /^https:\/\//.test(img)) { e.i = img; filled++; }
+      if (!e.n) e.n = String(p.product_name_de || p.product_name || p.product_name_fr || '').trim();
+      if (!e.b) e.b = clean(p.brands);
+      if (!e.q) e.q = String(p.quantity || '').trim();
+    }
+    for (const code of chunk) out.produkte[code].x = today;
+  } catch (err) { console.log(`Paket ${k / 40 + 1}: ${String(err).slice(0, 80)}`); }
 }
+console.log(`Open Food Facts: ${filled} Bilder gefunden`);
 stat.bilderNeu = filled;
 stat.mitBild = Object.values(out.produkte).filter((e) => e.i).length;
 stat.produkte = Object.keys(out.produkte).length;
