@@ -9,10 +9,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Weitere Läden ansehen
+      - name: Stichprobe aus den neuen Läden
         run: |
           rm -rf out && mkdir -p out
-          node tools/sonde3.mjs
+          node tools/katalog.mjs volg --limit 40 --debug 2 --out out || true &
+          node tools/katalog.mjs ottos --limit 40 --debug 2 --out out || true &
+          node tools/katalog.mjs landi --limit 60 --debug 2 --out out || true &
+          node tools/katalog.mjs denner --limit 40 --debug 3 --out out || true &
+          wait
+          ls -la out
       - name: Ergebnis speichern
         run: |
           git config user.name "github-actions[bot]"
