@@ -1,62 +1,61 @@
 {
- "server": [
-  {
-   "h": "https://overpass-api.de/api/interpreter",
-   "status": 406,
-   "ms": 1159,
-   "cors": null,
-   "n": -1,
-   "kopf": "<html>\r\n<head><title>406 Not Acceptable</title></head>\r\n<body>\r\n<center><h1>406 Not Acceptable</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n"
-  },
-  {
-   "h": "https://overpass.private.coffee/api/interpreter",
-   "status": 429,
-   "ms": 1261,
-   "cors": null,
-   "n": -1,
-   "kopf": "Please include a meaningful User-Agent string with your requests to avoid rate-limiting.\n"
-  },
-  {
-   "h": "https://overpass.kumi.systems/api/interpreter",
-   "status": 429,
-   "ms": 1321,
-   "cors": null,
-   "n": -1,
-   "kopf": "Please include a meaningful User-Agent string with your requests to avoid rate-limiting.\n"
-  },
-  {
-   "h": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-   "status": 200,
-   "ms": 8050,
-   "cors": "*",
-   "n": 22,
-   "kopf": ""
-  }
- ],
+ "server": [],
  "app": {
-  "sichtbar": false,
-  "ms": 29555,
-  "meldung": "Der Kartendienst antwortet gerade nicht. Versuch es in einer Minute noch einmal.",
-  "liste": [],
+  "sichtbar": true,
+  "ms": 4111,
+  "meldung": "12 Läden in deiner Nähe, der nächste zuerst. Entfernung in Luftlinie.",
+  "liste": [
+   "1. Migros50 mBurggartenstrasse 21, PrattelnRoute",
+   "2. Denner160 mSchlossstrasse 1, PrattelnRoute",
+   "3. Coop200 mRoute",
+   "4. Coop Pronto310 mRoute",
+   "5. CC Prodega620 mRoute",
+   "6. Migros Partner780 mRoute",
+   "7. Coop800 mGrüssenweg 10, PrattelnRoute",
+   "8. Spar Express860 mGötzisbodenweg 22, PrattelnRoute",
+   "9. Spar Express890 mRoute",
+   "10. Coop Pronto900 mHardstrasse 49, PrattelnRoute",
+   "11. Migrolino1,0 kmKrummeneichstrasse 39, PrattelnRoute",
+   "12. Lidl1,0 kmMuttenzerstrasse 94, PrattelnRoute"
+  ],
   "karte": {
-   "hidden": true,
-   "h": 0,
-   "kacheln": 0,
-   "pins": 0
+   "hidden": false,
+   "h": 260,
+   "kacheln": 4,
+   "pins": 13
   },
   "netz": [
    {
-    "u": "https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%5Btimeout%3A20%5D%3Bnwr%5B%2",
-    "s": 502
+    "u": "https://lirimdemiri123ld-lgtm.github.io/mein-ki-agent/data/laeden-ch.json",
+    "s": 200
    },
    {
-    "u": "https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%5Btimeout%3A20%5D%3Bnwr%5B%2",
-    "fail": "net::ERR_ABORTED"
+    "u": "https://lirimdemiri123ld-lgtm.github.io/mein-ki-agent/vendor/leaflet.css",
+    "s": 200
+   },
+   {
+    "u": "https://lirimdemiri123ld-lgtm.github.io/mein-ki-agent/vendor/leaflet.js",
+    "s": 200
+   },
+   {
+    "u": "https://tile.openstreetmap.org/13/4270/2863.png",
+    "s": 200
+   },
+   {
+    "u": "https://tile.openstreetmap.org/13/4271/2863.png",
+    "s": 200
+   },
+   {
+    "u": "https://tile.openstreetmap.org/13/4270/2864.png",
+    "s": 200
+   },
+   {
+    "u": "https://tile.openstreetmap.org/13/4271/2864.png",
+    "s": 200
    }
   ],
   "fehler": [
-   "Failed to load resource: the server responded with a status of 404 ()",
-   "Failed to load resource: the server responded with a status of 502 ()"
+   "Failed to load resource: the server responded with a status of 404 ()"
   ]
  }
 }
