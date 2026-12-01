@@ -1,5 +1,5 @@
 https://www.aldi-suisse.ch/de/produkt/no-brand-fish-fingers-000000000000100049
-{"n":"Fish Fingers","b":"ALDI","p":1.99,"i":"https://dm.emea.cms.aldi.cx/is/image/aldiprodeu/product/jpg/scaleWidth/300/ef2749be-8542-4c4d-bbc1-b9c6fe73d427/Fish%20Fingers","k":"Tiefgekühlte Produkte","m":""}
+{"n":"Fish Fingers","b":"","p":1.99,"i":"https://dm.emea.cms.aldi.cx/is/image/aldiprodeu/product/jpg/scaleWidth/300/ef2749be-8542-4c4d-bbc1-b9c6fe73d427/Fish%20Fingers","k":"Tiefgekühlte Produkte","m":"450 g"}
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

@@ -1,5 +1,5 @@
 https://sortiment.lidl.ch/de/catalog/product/view/id/11148
-{"n":"Brunette Filter Soft","b":"lidl.ch","p":9.39,"i":"https://sortiment.lidl.ch/media/catalog/product/cache/01ac656d42d771456e2ee4639e4ecea8/1/1/1198_BrunetteDoppelSoft_PSXX.jpg","k":"","m":""}
+{"n":"Brunette Filter Soft","b":"Brunette","p":9.39,"i":"https://sortiment.lidl.ch/media/catalog/product/cache/01ac656d42d771456e2ee4639e4ecea8/1/1/1198_BrunetteDoppelSoft_PSXX.jpg","k":"","m":"20 Stück"}
 
 <meta charset="utf-8"/>
 <meta name="title" content="Brunette Filter Soft  | Lidl Schweiz"/>
