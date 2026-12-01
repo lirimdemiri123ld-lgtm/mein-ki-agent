@@ -1,0 +1,42 @@
+name: Diagnose
+on:
+  push:
+    branches: [diag]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Endpunkte prüfen
+        run: |
+          mkdir -p out
+          O="Origin: https://lirimdemiri123ld-lgtm.github.io"
+          UA="KuehlschrankApp/0.1 (Prototyp; github.com/lirimdemiri123ld-lgtm/mein-ki-agent)"
+          F="code,product_name,product_name_de,brands,quantity,image_front_small_url,unique_scans_n"
+          probe() {
+            name="$1"; url="$2"
+            curl -sS -m 60 -A "$UA" -H "$O" -D "out/$name.headers" -o "out/$name.body" -w "%{http_code} %{time_total}s %{size_download}B\n" "$url" > "out/$name.status" 2>&1 || true
+            head -c 5000 "out/$name.body" > "out/$name.head" 2>/dev/null || true
+            rm -f "out/$name.body"
+            sleep 7
+          }
+          probe product "https://world.openfoodfacts.org/api/v2/product/7610200337498.json?lc=de&fields=$F"
+          probe redbull "https://world.openfoodfacts.org/api/v2/product/90162602.json?lc=de&fields=$F"
+          probe search_ch "https://ch.openfoodfacts.org/cgi/search.pl?search_terms=milch&search_simple=1&action=process&json=1&page_size=5&fields=$F"
+          probe search_world "https://world.openfoodfacts.org/cgi/search.pl?search_terms=milch&search_simple=1&action=process&json=1&page_size=5&fields=$F&tagtype_0=countries&tag_contains_0=contains&tag_0=switzerland"
+          probe sal "https://search.openfoodfacts.org/search?q=milch&langs=de&page_size=5&fields=$F"
+          probe sal_ch "https://search.openfoodfacts.org/search?q=milch%20countries_tags%3A%22en%3Aswitzerland%22&langs=de&page_size=5&fields=$F"
+          probe v2_ch "https://world.openfoodfacts.org/api/v2/search?countries_tags_en=switzerland&sort_by=unique_scans_n&page_size=5&page=1&fields=$F"
+          probe v2_ch_big "https://world.openfoodfacts.org/api/v2/search?countries_tags_en=switzerland&sort_by=unique_scans_n&page_size=1000&page=1&fields=code"
+          probe prices_chf "https://prices.openfoodfacts.org/api/v1/prices?currency=CHF&size=5&order_by=-date"
+          for f in out/*.status; do echo "== $f"; cat "$f"; done
+          grep -i -H "access-control-allow-origin" out/*.headers || true
+      - name: Ergebnis speichern
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add out
+          git commit -m "Diagnose-Ergebnis"
+          git push
