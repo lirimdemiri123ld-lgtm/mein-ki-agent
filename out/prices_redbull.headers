@@ -1,0 +1,15 @@
+HTTP/2 200 
+server: nginx
+date: Tue, 01 Dec 2026 02:43:48 GMT
+content-type: application/json
+content-length: 3283
+vary: Accept-Encoding
+allow: GET, POST
+x-frame-options: DENY
+vary: origin
+access-control-allow-origin: https://lirimdemiri123ld-lgtm.github.io
+access-control-allow-credentials: true
+x-content-type-options: nosniff
+referrer-policy: same-origin
+cross-origin-opener-policy: same-origin
+
