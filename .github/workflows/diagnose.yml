@@ -9,12 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Stichprobe aus dem Sortiment lesen
+      - name: Weitere Läden ansehen
         run: |
           rm -rf out && mkdir -p out
-          node tools/katalog.mjs aldi --limit 260 --debug 1 --out out &
-          node tools/katalog.mjs lidl --limit 260 --debug 1 --out out &
-          wait
+          node tools/sonde2.mjs
       - name: Ergebnis speichern
         run: |
           git config user.name "github-actions[bot]"
