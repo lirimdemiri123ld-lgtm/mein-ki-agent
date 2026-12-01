@@ -1,1 +1,0 @@
-{"debug":{"lucene_query":null,"es_query":null,"aggregations":null},"errors":[{"title":"QueryCheckError","description":"Found errors while checking query: \n - Search field 'countries_tags' not found in index config","status":400}]}

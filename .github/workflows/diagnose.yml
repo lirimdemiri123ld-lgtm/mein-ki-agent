@@ -22,15 +22,11 @@ jobs:
             rm -f "out/$name.body"
             sleep 7
           }
-          probe product "https://world.openfoodfacts.org/api/v2/product/7610200337498.json?lc=de&fields=$F"
-          probe redbull "https://world.openfoodfacts.org/api/v2/product/90162602.json?lc=de&fields=$F"
-          probe search_ch "https://ch.openfoodfacts.org/cgi/search.pl?search_terms=milch&search_simple=1&action=process&json=1&page_size=5&fields=$F"
-          probe search_world "https://world.openfoodfacts.org/cgi/search.pl?search_terms=milch&search_simple=1&action=process&json=1&page_size=5&fields=$F&tagtype_0=countries&tag_contains_0=contains&tag_0=switzerland"
-          probe sal "https://search.openfoodfacts.org/search?q=milch&langs=de&page_size=5&fields=$F"
-          probe sal_ch "https://search.openfoodfacts.org/search?q=milch%20countries_tags%3A%22en%3Aswitzerland%22&langs=de&page_size=5&fields=$F"
-          probe v2_ch "https://world.openfoodfacts.org/api/v2/search?countries_tags_en=switzerland&sort_by=unique_scans_n&page_size=5&page=1&fields=$F"
-          probe v2_ch_big "https://world.openfoodfacts.org/api/v2/search?countries_tags_en=switzerland&sort_by=unique_scans_n&page_size=1000&page=1&fields=code"
-          probe prices_chf "https://prices.openfoodfacts.org/api/v1/prices?currency=CHF&size=5&order_by=-date"
+          probe sal_sort "https://search.openfoodfacts.org/search?q=milch&langs=de,fr,en&page_size=6&sort_by=-unique_scans_n&fields=$F"
+          probe sal_redbull "https://search.openfoodfacts.org/search?q=red%20bull&langs=de,fr,en&page_size=8&fields=$F"
+          probe sal_vollmilch "https://search.openfoodfacts.org/search?q=vollmilch&langs=de,fr,en&page_size=30&fields=$F"
+          probe prices_redbull "https://prices.openfoodfacts.org/api/v1/prices?product_code=90162602&size=10"
+          node tools/preise.mjs
           for f in out/*.status; do echo "== $f"; cat "$f"; done
           grep -i -H "access-control-allow-origin" out/*.headers || true
       - name: Ergebnis speichern
