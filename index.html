@@ -11,7 +11,7 @@
 <link rel="icon" href="img/app-192.png">
 <link rel="apple-touch-icon" href="img/app-192.png">
 <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 <div class="app">
@@ -60,7 +60,13 @@
     </section>
 
     <section id="viewEinkauf" aria-labelledby="shopTitle" hidden>
-      <header class="bar is-plain"><h1 id="shopTitle">Einkauf</h1></header>
+      <header class="shop-head">
+        <div class="shop-head-text">
+          <h1 id="shopTitle">Einkauf</h1>
+          <p class="hero-sub" id="shopSub"></p>
+        </div>
+        <div class="bag" aria-hidden="true"><canvas id="bagClip" width="520" height="393"></canvas></div>
+      </header>
       <form class="finder" id="findForm">
         <label class="vh" for="findInput">Produkt suchen</label>
         <input type="text" id="findInput" maxlength="80" autocomplete="off" enterkeyhint="search" placeholder="Was brauchst du? z. B. Red Bull">
@@ -93,6 +99,7 @@
   </main>
 
   <div class="dock">
+    <div class="bye" id="bye" aria-hidden="true" hidden><canvas id="byeClip" width="320" height="407"></canvas></div>
     <div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="toastUndo" hidden>Rückgängig</button></div>
     <nav class="nav" aria-label="Hauptnavigation">
       <a href="#bestand" id="tabBestand">Kühlschrank</a>
@@ -227,6 +234,6 @@
   </div>
 </dialog>
 
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

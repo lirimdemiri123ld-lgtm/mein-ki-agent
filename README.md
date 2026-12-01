@@ -44,3 +44,15 @@ Der GitHub-Job `Preise aktualisieren` (Datei `.github/workflows/preise-woche.yml
 - **Migros, Coop, Globus, Müller, Brack, Farmy, Otto's:** Diese Seiten weisen automatische Abrufe ab (Stand 1.12.2026). Für Migros und Coop gibt es die Preise, die Leute bei Open Prices gemeldet haben. Ein vollständiges Sortiment braucht eine Vereinbarung mit dem Händler.
 - **Spar, Migrolino, Aligro, TopCC, Manor:** zeigen online kein Lebensmittelsortiment mit Preisen.
 - **Vor einem öffentlichen Start:** Nutzungsbedingungen der Händler und Bildrechte klären.
+
+## Die drei Clips
+
+Die 3D-Clips stammen von Lirim (mit Gemini erzeugt) und sind in Einzelbilder zerlegt. Jeder hat genau eine Rolle:
+
+| Clip | Ordner | Rolle |
+|---|---|---|
+| Kühlschrank, Lebensmittel schweben heraus | `img/clip/` | Auftakt der Startseite: was ist drin. Der erste Wisch nach unten spielt ihn ganz ab. |
+| Milchtüte winkt und löst sich auf | `img/tuete/` | Abschied, wenn das letzte Stück eines Produkts aufgebraucht oder entsorgt ist. |
+| Einkaufstasche füllt sich | `img/tasche/` | Kopf der Einkaufsseite: so voll wie die Liste (leer, 1, 2, 3 und mehr Produkte). |
+
+`tools/clip-freistellen.py` entfernt den Hintergrund (Kühlschrank, für farbige Flächen). `tools/clip-weiss.py` rechnet den Studiohintergrund auf reines Weiss (Tasche, Milchtüte; diese liegen mit «multiply» auf weissen Flächen).

@@ -645,45 +645,71 @@
     const d = $('deck');
     if (d.classList.contains('is-wait')) { d.classList.remove('is-wait'); void d.offsetWidth; d.classList.add('is-spin'); }
   }, { threshold: 0.45 }).observe($('deck'));
-  // Clip als Einzelbilder: Scrollen spielt ihn ab. Erst jedes achte Bild laden, dann die Lücken füllen;
-  // gezeichnet wird immer das nächstgelegene Bild, das schon da ist.
-  const CLIP = { count: 62, path: (i) => `img/clip/f${String(i).padStart(3, '0')}.webp` };
-  const clip = { frames: new Array(CLIP.count).fill(null), shown: -1, ctx: null };
-  function drawClip(p) {
-    const want = Math.round(p * (CLIP.count - 1));
-    let pick = -1;
-    for (let d = 0; d < CLIP.count && pick < 0; d++) {
-      if (clip.frames[want - d]) pick = want - d; else if (clip.frames[want + d]) pick = want + d;
-    }
-    if (pick < 0 || pick === clip.shown) return;
-    const c = $('clip');
-    if (!clip.ctx) clip.ctx = c.getContext('2d');
-    clip.ctx.clearRect(0, 0, c.width, c.height);
-    clip.ctx.drawImage(clip.frames[pick], 0, 0, c.width, c.height);
-    clip.shown = pick;
-    $('fridge').classList.add('is-live');
-  }
-  function loadClip() {
-    const order = [];
-    for (const step of [8, 4, 2, 1]) for (let i = 0; i < CLIP.count; i += step) if (!order.includes(i)) order.push(i);
-    if (!order.includes(CLIP.count - 1)) order.splice(1, 0, CLIP.count - 1);
-    let next = 0;
-    const one = () => {
-      if (next >= order.length) return;
-      const i = order[next++], img = new Image();
-      img.decoding = 'async';
-      img.onload = () => { clip.frames[i] = img; clip.shown = -1; paintIntro(); one(); };
-      img.onerror = one;
-      img.src = CLIP.path(i);
+  // Clips als Einzelbilder. Drei Rollen, eine pro Moment im Leben eines Produkts:
+  // Kühlschrank = was drin ist, Milchtüte = verabschiedet sich, wenn etwas aufgebraucht ist, Tasche = was nachgekauft wird.
+  function makeClip(canvasId, count, dir, inOrder) {
+    const c = { frames: new Array(count).fill(null), shown: -1, at: 0, ctx: null, raf: 0, started: false, count };
+    c.draw = (index) => {
+      const want = Math.max(0, Math.min(count - 1, Math.round(index)));
+      let pick = -1;
+      for (let d = 0; d < count && pick < 0; d++) { if (c.frames[want - d]) pick = want - d; else if (c.frames[want + d]) pick = want + d; }
+      if (pick < 0 || pick === c.shown) return pick >= 0;
+      const el2 = $(canvasId);
+      if (!c.ctx) c.ctx = el2.getContext('2d');
+      c.ctx.clearRect(0, 0, el2.width, el2.height);
+      c.ctx.drawImage(c.frames[pick], 0, 0, el2.width, el2.height);
+      c.shown = pick;
+      if (c.onDraw) c.onDraw();
+      return true;
     };
-    for (let k = 0; k < 4; k++) one();
+    // Laden: der Reihe nach, wenn der Clip von vorn abgespielt wird; sonst erst grob (jedes achte Bild), dann die Lücken
+    c.load = () => {
+      if (c.started) return;
+      c.started = true;
+      const order = [];
+      for (const step of inOrder ? [1] : [8, 4, 2, 1]) for (let k = 0; k < count; k += step) if (!order.includes(k)) order.push(k);
+      if (!inOrder && !order.includes(count - 1)) order.splice(1, 0, count - 1);
+      let next = 0;
+      const one = () => {
+        if (next >= order.length) return;
+        const k = order[next++], img = new Image();
+        img.decoding = 'async';
+        img.onload = () => { c.frames[k] = img; c.shown = -1; c.draw(c.at); one(); };
+        img.onerror = one;
+        img.src = `img/${dir}/f${String(k).padStart(3, '0')}.webp`;
+      };
+      for (let k = 0; k < (inOrder ? 6 : 4); k++) one();
+    };
+    // Spielt mit fester Geschwindigkeit bis zum Zielbild, vorwärts oder rückwärts
+    c.playTo = (target, fps, done) => {
+      cancelAnimationFrame(c.raf);
+      if (calm()) { c.at = target; c.draw(target); if (done) done(); return; }
+      let last = performance.now();
+      const step = (now) => {
+        const left = target - c.at;
+        if (!left) { if (done) done(); return; }
+        c.at += Math.sign(left) * Math.min(Math.abs(left), Math.max(0.2, (now - last) / 1000 * fps));
+        last = now;
+        c.draw(c.at);
+        c.raf = requestAnimationFrame(step);
+      };
+      c.raf = requestAnimationFrame(step);
+    };
+    return c;
   }
+  const fridgeClip = makeClip('clip', 62, 'clip', false);
+  fridgeClip.onDraw = () => $('fridge').classList.add('is-live');
+  const bagClip = makeClip('bagClip', 77, 'tasche', true);
+  const byeClip = makeClip('byeClip', 74, 'tuete', true);
+  // Kühlschrank: der erste Wisch nach unten spielt den ganzen Clip ab, zurück ganz oben läuft er rückwärts
+  let fridgeOpen = false;
   function paintIntro() {
     const intro = $('intro'), pin = $('introPin');
-    const scrub = intro.offsetHeight - pin.offsetHeight, top = -intro.getBoundingClientRect().top;
-    const p = scrub > 4 ? Math.min(1, Math.max(0, top / scrub)) : 0;
-    intro.style.setProperty('--s', Math.min(1, Math.max(0, (top - Math.max(0, scrub)) / (pin.offsetHeight * 0.7))).toFixed(3));
-    if (scrub > 4) drawClip(p);
+    const hold = Math.max(0, intro.offsetHeight - pin.offsetHeight), top = -intro.getBoundingClientRect().top;
+    intro.style.setProperty('--s', Math.min(1, Math.max(0, (top - hold) / (pin.offsetHeight * 0.7))).toFixed(3));
+    if (!intro.classList.contains('is-scrub')) return;
+    if (top > 10 && !fridgeOpen) { fridgeOpen = true; fridgeClip.playTo(fridgeClip.count - 1, 44); }
+    else if (top <= 2 && fridgeOpen) { fridgeOpen = false; fridgeClip.playTo(0, 80); }
   }
   window.addEventListener('scroll', () => {
     if (introRaf) return;
@@ -693,7 +719,26 @@
   // Nur mit Bewegung und genug Platz in der Höhe; sonst bleibt der Kühlschrank ein ruhiges Bild
   if (!calm() && window.innerHeight >= 560) {
     $('intro').classList.add('is-scrub');
-    setTimeout(loadClip, 400);
+    setTimeout(fridgeClip.load, 300);
+    setTimeout(byeClip.load, 2500);
+    $('fridge').addEventListener('click', () => { fridgeOpen = !fridgeOpen; fridgeClip.playTo(fridgeOpen ? fridgeClip.count - 1 : 0, fridgeOpen ? 44 : 80); });
+  }
+  // Tasche: so voll wie die Einkaufsliste. Ruhebilder des Clips: leer, Milch drin, Eier drin, Apfel drin.
+  const BAG_REST = [0, 34, 52, 76];
+  function paintBag(openCount) {
+    bagClip.load();
+    bagClip.playTo(BAG_REST[Math.min(3, openCount)], 30);
+  }
+  // Milchtüte: winkt kurz und löst sich auf, wenn das letzte Stück eines Produkts weg ist
+  let byeTimer = 0;
+  function sayBye() {
+    if (calm() || !byeClip.frames[0]) return;
+    const b = $('bye');
+    clearTimeout(byeTimer);
+    b.hidden = false;
+    b.classList.remove('is-out');
+    byeClip.at = 0; byeClip.shown = -1; byeClip.draw(0);
+    byeClip.playTo(byeClip.count - 1, 27, () => { b.classList.add('is-out'); byeTimer = setTimeout(() => { b.hidden = true; }, 350); });
   }
   $('cueBtn').addEventListener('click', () => ($('tabs').hidden ? $('deck') : $('tabs')).scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }));
   const tiltTo = (rx, ry) => { const f = $('fridge'); f.style.setProperty('--rx', `${rx.toFixed(2)}deg`); f.style.setProperty('--ry', `${ry.toFixed(2)}deg`); };
@@ -924,6 +969,9 @@
     $('shopActions').hidden = !any;
     $('clearDoneBtn').hidden = done.length === 0;
     $('copyBtn').hidden = openItems.length === 0;
+    const cnt = openItems.length;
+    $('shopSub').textContent = !cnt ? 'Die Tasche ist noch leer.' : cnt === 1 ? '1 Produkt auf der Liste.' : `${cnt} Produkte auf der Liste.`;
+    paintBag(cnt);
     renderSum(openItems);
     renderKnown();
   }
@@ -1163,6 +1211,7 @@
     const added = rebuy ? addToShop(it, true) : null;
     render();
     const rest = before > 1 ? ` Noch ${before - 1} übrig.` : '';
+    if (before <= 1) sayBye();
     toast(rebuy ? `${it.name} aufgebraucht und auf der Liste.${rest}` : `${it.name} aufgebraucht.${rest}`, () => {
       if (before > 1) it.qty = before; else if (!state.items.includes(it)) state.items.splice(Math.max(0, wasIndex), 0, it);
       saveItems();
@@ -1181,6 +1230,7 @@
     state.items = state.items.filter((x) => x !== it);
     saveItems();
     render();
+    sayBye();
     toast(`${it.name} entsorgt.`, () => { state.items.splice(Math.max(0, wasIndex), 0, it); saveItems(); render(); });
   }
   $('actBuy').addEventListener('click', () => current && useOne(current, true));
