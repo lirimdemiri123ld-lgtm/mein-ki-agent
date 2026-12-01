@@ -205,6 +205,7 @@
       list.push({
         title: lead ? `${brandOf(str(x.b).toLowerCase())} ${str(x.n)}` : str(x.n),
         per: total ? x.p / ((total[1] ? parseInt(total[1], 10) : 1) * parseFloat(total[2])) : Infinity,
+        date: str(x.d), ort: str(x.o), ean: str(x.e),
         name: str(x.n), brand: str(x.b), size: str(x.m), cat: str(x.k), preis: x.p, statt: typeof x.s === 'number' && x.s > x.p ? x.s : 0,
         img: httpsUrl(/^https:/.test(img) ? img : img ? ip + img : ''), url: httpsUrl(up + str(x.u)),
         nw, bw: wordsOf(x.b), head: wordsOf(str(x.n).split(',')[0]).filter((w) => !/^\d/.test(w)).pop() || '',
@@ -212,7 +213,7 @@
         sk,
       });
     }
-    return { id, name: str(data.haendler) || id, stand: str(data.stand), aktion: data.aktion === true, list };
+    return { id, name: str(data.haendler) || id, stand: str(data.stand), aktion: data.aktion === true, reported: data.reported === true, list };
   };
   // Wie gut passt ein Produkt zu den Suchwörtern? 0 = passt nicht. Im Deutschen steht das Hauptwort hinten:
   // «Vollmilch» ist Milch, «Milchschokolade» nicht. Darum zählt ein Wortende mehr als ein Wortanfang.
@@ -226,6 +227,9 @@
       }
       if (best >= 4 && (x.head === w || x.head.endsWith(w))) best += 3;
       if (x.bw.includes(w) && best < 4) best = 4;
+      // Zwei Suchwörter, die der Händler zusammenschreibt: «Energy Drink» und «Energydrink»
+      const i = words.indexOf(w);
+      if (best < 5 && ((i + 1 < words.length && x.nw.includes(w + words[i + 1])) || (i > 0 && x.nw.includes(words[i - 1] + w)))) best = 5;
       if (!best) return 0;
       total += best;
     }
@@ -241,10 +245,14 @@
     return hits.sort(byFit).slice(0, limit);
   };
   // Pro Händler das am besten passende Produkt. Nur Treffer, bei denen jedes Wort als ganzes Wort, Wortende oder Marke passt.
-  // Ist die Packung bekannt, zählt dieselbe Packung zuerst; sonst kommen einzelne Packungen vor Mehrfachpackungen.
-  const catOffers = (cats, name, size) => {
+  // Packung: Ist sie bekannt, zählt dieselbe Packung zuerst; sonst kommen einzelne Packungen vor Mehrfachpackungen.
+  // Marke: Führen mindestens zwei Händler die Marke (Red Bull, Rivella), muss sie stimmen. Eigenmarken (Milsani) nicht.
+  const catOffers = (cats, name, size, brand) => {
     const words = wordsOf(name).filter((w) => !/^\d/.test(w));
     if (!words.length) return [];
+    let bwords = wordsOf(brand).filter((w) => w.length > 1 && !words.includes(w));
+    const carries = (x) => bwords.every((w) => x.nw.includes(w) || x.bw.includes(w));
+    if (bwords.length && cats.filter((c) => c.list.some(carries)).length < 2) bwords = [];
     // Ein einzelnes Suchwort muss die Art des Produkts sein, nicht eine Sorte: «Milch» passt zu «Vollmilch 3,5%»,
     // aber nicht zu «Lindor Milch» oder «Flüssigseife Milch+Honig».
     const one = words.length === 1 ? words[0] : '';
@@ -254,11 +262,35 @@
       || (a.x.per === b.x.per ? 0 : a.x.per < b.x.per ? -1 : 1) || byFit(a, b);
     const out = [];
     for (const c of cats) {
-      let best = null;
-      for (const x of c.list) { if (!kind(x)) continue; const f = fitScore(words, x); if (f >= 4) { const cand = { x, c, f }; if (!best || rank(cand, best) < 0) best = cand; } }
-      if (best) out.push(Object.assign(best, { same: !size || best.x.sk === size }));
+      let best = null, branded = null;
+      for (const x of c.list) {
+        if (!kind(x)) continue;
+        const f = fitScore(words, x);
+        if (f < 4) continue;
+        const cand = { x, c, f };
+        if (!best || rank(cand, best) < 0) best = cand;
+        // Marke stimmt, wenn sie genannt ist. Fehlt beim Händler jede Markenangabe und der Name hat keine weiteren Wörter («Nutella»), gilt sie auch.
+        const sameBrand = carries(x) || (!x.bw.length && x.nw.every((w) => /^\d/.test(w) || words.includes(w)));
+        if (bwords.length && sameBrand && (!branded || rank(cand, branded) < 0)) branded = cand;
+      }
+      const pick = branded || best;
+      if (pick) out.push(Object.assign(pick, { same: !size || pick.x.sk === size, brandOk: !bwords.length || pick === branded }));
     }
     return out;
+  };
+  // Gemeldete Ladenpreise als Sortiment pro Händler, damit sie im Vergleich mitlaufen. Ältere Meldungen bleiben draussen.
+  const reportedCats = (open, skip, since) => {
+    const by = new Map();
+    for (const [ean, e] of Object.entries((open && open.produkte) || {})) {
+      if (!e || !str(e.n) || !Array.isArray(e.a)) continue;
+      for (const a of latestPerShop(e.a)) {
+        const k = shopKey(a.l);
+        if (!k || skip.includes(k) || String(a.d) < since) continue;
+        if (!by.has(k)) by.set(k, []);
+        by.get(k).push({ n: e.n, b: str(e.b).split(',')[0], m: str(e.q), p: a.p, i: httpsUrl(e.i), u: '', d: a.d, o: a.o, e: ean });
+      }
+    }
+    return Array.from(by, ([k, produkte]) => prepCat(`gemeldet-${k}`, { haendler: SHOP_NAMES[k], reported: true, ip: '', up: '', produkte })).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'de'));
   };
   const catLabel = (x) => [x.brand && !plain(x.title).includes(plain(x.brand)) ? brandOf(x.brand.toLowerCase()) : '', x.size].filter(Boolean).join(', ');
   // Mengenangabe vergleichbar machen, immer in g oder ml: «1,5 L» wird «1500ml», «6 x 50 cl» wird «6x500ml»
@@ -391,6 +423,14 @@
   const knownOf = (ean) => (ean && state.open && state.open.produkte && state.open.produkte[ean]) || null;
   // Alle Preise zu einem Listeneintrag: von Hand gepflegte und gemeldete, günstigster zuerst
   let priceMemo = new Map();
+  let reportedMemo = null;
+  // Gemeldete Preise der letzten 18 Monate für Händler ohne eigenes Sortiment in der App
+  function reportedPool() {
+    const skip = state.cats.map((c) => shopKey(c.name)).filter(Boolean);
+    const key = `${skip.join(',')}|${state.open ? state.open.stand : ''}`;
+    if (!reportedMemo || reportedMemo.key !== key) reportedMemo = { key, cats: reportedCats(state.open, skip, toISO(addDays(-550))) };
+    return reportedMemo.cats;
+  }
   function pricesFor(s) {
     const memoKey = `${s.id}|${s.name}|${s.ean || ''}`;
     if (priceMemo.has(memoKey)) return priceMemo.get(memoKey);
@@ -398,27 +438,31 @@
     const shops = (state.prices && state.prices.haendler) || {};
     const ship = (k) => (k && shops[k] ? shops[k].versand : '');
     const has = (k) => k && rows.some((o) => shopKey(o.shop) === k);
-    // 1. Sortimente der Händler: genau das gewählte Produkt, sonst das am besten passende
+    // 1. Genau das gewählte Produkt aus einem Sortiment
     const own = s.kat && state.cats.find((c) => c.id === s.kat.h);
     const exact = own ? own.list.find((x) => x.url === s.kat.u) : null;
-    const from = (c, x) => (c.aktion ? `Aktion diese Woche${x.statt ? `, statt ${money(x.statt)}` : ''}. Stand ${shortDate(c.stand)}.` : `Sortiment vom ${shortDate(c.stand)}.`);
+    const from = (c, x) => (c.reported ? `Gemeldet in ${x.ort || 'einem Laden'} am ${shortDate(x.date)}.`
+      : c.aktion ? `Aktion diese Woche${x.statt ? `, statt ${money(x.statt)}` : ''}. Stand ${shortDate(c.stand)}.` : `Sortiment vom ${shortDate(c.stand)}.`);
     if (exact) rows.push({ shop: own.name, preis: exact.preis, note: [from(own, exact), ship(shopKey(own.name))].filter(Boolean).join(' '), quelle: exact.url, src: 'kat' });
-    const size = sizeKey(s.detail) || sizeKey(s.name);
-    for (const o of catOffers(state.cats, s.name, size)) {
-      if (has(shopKey(o.c.name))) continue;
-      const what = [o.x.title, catLabel(o.x)].filter(Boolean).join(', ');
-      rows.push({ shop: o.c.name, preis: o.x.preis, other: !o.same, note: [`${o.same ? 'Passendstes Produkt' : 'Andere Packung'}: ${what}. ${from(o.c, o.x)}`, ship(shopKey(o.c.name))].filter(Boolean).join(' '), quelle: o.x.url, src: 'kat' });
-    }
-    // 2. Von Hand erhobene Preise
-    const entry = priceEntry(state.prices, `${s.name} ${s.detail || ''}`);
-    if (entry) for (const o of offersOf(state.prices, entry)) if (!has(shopKey(o.shop))) rows.push({ shop: o.shop, preis: o.preis, note: o.versand, quelle: o.quelle, src: 'hand' });
-    // 3. Im Laden gemeldete Preise
+    // 2. Für genau diese Artikelnummer im Laden gemeldete Preise
     const ean = str(s.ean), snap = knownOf(ean);
     for (const a of latestPerShop([].concat(snap ? snap.a : [], state.live[ean] || []))) {
       const k = shopKey(a.l);
       if (has(k)) continue;
       const where = `Gemeldet in ${a.o || 'einem Laden'} am ${shortDate(a.d)}${a.r ? ', Aktionspreis' : ''}.`;
       rows.push({ shop: a.l, preis: a.p, note: [where, ship(k)].filter(Boolean).join(' '), quelle: '', src: 'gemeldet' });
+    }
+    // 3. Von Hand erhobene Preise
+    const entry = priceEntry(state.prices, `${s.name} ${s.detail || ''}`);
+    if (entry) for (const o of offersOf(state.prices, entry)) if (!has(shopKey(o.shop))) rows.push({ shop: o.shop, preis: o.preis, note: o.versand, quelle: o.quelle, src: 'hand' });
+    // 4. Bei den übrigen Händlern das am besten passende Produkt: aus ihrem Sortiment, bei Migros und Coop aus gemeldeten Preisen
+    const parts = String(s.detail || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const q = exact ? { name: exact.name, brand: exact.brand, size: exact.sk } : { name: s.name, brand: parts.length && !sizeKey(parts[0]) ? parts[0] : '', size: sizeKey(s.detail) || sizeKey(s.name) };
+    for (const o of catOffers(state.cats.concat(reportedPool()), q.name, q.size, q.brand)) {
+      if (has(shopKey(o.c.name))) continue;
+      const what = [o.x.title, catLabel(o.x)].filter(Boolean).join(', ');
+      const label = !o.brandOk ? 'Andere Marke' : !o.same ? 'Andere Packung' : 'Passendstes Produkt';
+      rows.push({ shop: o.c.name, preis: o.x.preis, other: !o.same || !o.brandOk, note: [`${label}: ${what}. ${from(o.c, o.x)}`, ship(shopKey(o.c.name))].filter(Boolean).join(' '), quelle: o.x.url, src: o.c.reported ? 'gemeldet' : 'kat' });
     }
     rows.sort((a, b) => (a.other ? 1 : 0) - (b.other ? 1 : 0) || a.preis - b.preis || a.shop.localeCompare(b.shop, 'de'));
     const out = { rows, entry };
