@@ -2,6 +2,8 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 const UA = 'KuehlschrankApp/0.1 (Prototyp; github.com/lirimdemiri123ld-lgtm/mein-ki-agent)';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const args = process.argv.slice(2);
+const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : 'data';
 const all = [];
 for (let page = 1; page <= 40; page++) {
   const res = await fetch(`https://prices.openfoodfacts.org/api/v1/prices?currency=CHF&size=100&page=${page}&order_by=-date`, { headers: { 'User-Agent': UA } });
@@ -29,7 +31,7 @@ for (const it of all) {
 }
 stat.produkte = Object.keys(out.produkte).length;
 stat.mitName = Object.values(out.produkte).filter((e) => e.n).length;
-mkdirSync('out', { recursive: true });
-writeFileSync('out/open-prices-ch.json', JSON.stringify(out));
-writeFileSync('out/statistik.json', JSON.stringify(stat, null, 1));
+if (stat.behalten < 500) { console.error(`Nur ${stat.behalten} Preise erhalten. Abbruch, es wird nichts überschrieben.`); process.exit(1); }
+mkdirSync(OUT, { recursive: true });
+writeFileSync(`${OUT}/open-prices-ch.json`, JSON.stringify(out));
 console.log(JSON.stringify(stat));
