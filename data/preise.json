@@ -20,7 +20,19 @@
   },
   "denner": {
    "name": "Denner",
-   "versand": ""
+   "versand": "Nur in der Filiale."
+  },
+  "volg": {
+   "name": "Volg",
+   "versand": "Hat einen Onlineshop. Lieferkosten sind hier nicht bekannt."
+  },
+  "otto": {
+   "name": "Otto's",
+   "versand": "Hat einen Onlineshop. Lieferkosten sind hier nicht bekannt."
+  },
+  "landi": {
+   "name": "Landi",
+   "versand": "Hat einen Onlineshop. Lieferkosten sind hier nicht bekannt."
   }
  },
  "produkte": [

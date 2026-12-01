@@ -167,9 +167,10 @@
   const joinNames = (names) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`;
   // Gemeldete Ladenpreise (Open Prices): je Laden den neusten Eintrag behalten
   const shortDate = (iso) => { const d = parseISO(String(iso || '').slice(0, 10)); return d ? `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${String(d.getFullYear()).slice(2)}` : ''; };
-  const shopKey = (name) => { const s = String(name).toLowerCase(); return ['migros', 'coop', 'lidl', 'aldi', 'denner'].find((k) => s.includes(k)) || ''; };
+  const SHOP_NAMES = { migros: 'Migros', coop: 'Coop', lidl: 'Lidl', aldi: 'Aldi', denner: 'Denner', volg: 'Volg', otto: "Otto's", landi: 'Landi' };
+  const shopKey = (name) => { const s = String(name).toLowerCase(); return Object.keys(SHOP_NAMES).find((k) => s.includes(k)) || ''; };
   // «Coop Schaan», «Aldi Suisse» und ähnliche Filialnamen auf den Händler zurückführen
-  const canonShop = (name) => { const k = shopKey(name); return k ? k[0].toUpperCase() + k.slice(1) : String(name); };
+  const canonShop = (name) => { const k = shopKey(name); return k ? SHOP_NAMES[k] : String(name); };
   const latestPerShop = (list) => {
     const by = new Map();
     for (const a of Array.isArray(list) ? list : []) {
@@ -194,12 +195,13 @@
       if (!x || !str(x.n) || typeof x.p !== 'number' || !(x.p > 0)) continue;
       const img = str(x.i), nw = wordsOf(x.n);
       list.push({
-        name: str(x.n), brand: str(x.b), size: str(x.m), cat: str(x.k), preis: x.p,
+        name: str(x.n), brand: str(x.b), size: str(x.m), cat: str(x.k), preis: x.p, statt: typeof x.s === 'number' && x.s > x.p ? x.s : 0,
         img: httpsUrl(/^https:/.test(img) ? img : img ? ip + img : ''), url: httpsUrl(up + str(x.u)),
         nw, bw: wordsOf(x.b), head: wordsOf(str(x.n).split(',')[0]).pop() || '',
+        sk: sizeKey(str(x.m)) || sizeKey(str(x.n)),
       });
     }
-    return { id, name: str(data.haendler) || id, stand: str(data.stand), list };
+    return { id, name: str(data.haendler) || id, stand: str(data.stand), aktion: data.aktion === true, list };
   };
   // Wie gut passt ein Produkt zu den Suchwörtern? 0 = passt nicht. Im Deutschen steht das Hauptwort hinten:
   // «Vollmilch» ist Milch, «Milchschokolade» nicht. Darum zählt ein Wortende mehr als ein Wortanfang.
@@ -228,18 +230,47 @@
     return hits.sort(byFit).slice(0, limit);
   };
   // Pro Händler das am besten passende Produkt. Nur Treffer, bei denen jedes Wort als ganzes Wort, Wortende oder Marke passt.
-  const catOffers = (cats, name) => {
-    const words = wordsOf(name);
+  // Ist die Packung bekannt, zählt dieselbe Packung zuerst; sonst kommen einzelne Packungen vor Mehrfachpackungen.
+  const catOffers = (cats, name, size) => {
+    const words = wordsOf(name).filter((w) => !/^\d/.test(w));
     if (!words.length) return [];
+    const multi = (k) => (/^\d+x/.test(k) ? 1 : 0);
+    const rank = (a, b) => (size ? (b.x.sk === size) - (a.x.sk === size) : 0) || (size && multi(size) ? 0 : multi(a.x.sk) - multi(b.x.sk)) || byFit(a, b);
     const out = [];
     for (const c of cats) {
       let best = null;
-      for (const x of c.list) { const f = fitScore(words, x); if (f >= 4 && (!best || byFit({ x, f }, best) < 0)) best = { x, c, f }; }
-      if (best) out.push(best);
+      for (const x of c.list) { const f = fitScore(words, x); if (f >= 4) { const cand = { x, c, f }; if (!best || rank(cand, best) < 0) best = cand; } }
+      if (best) out.push(Object.assign(best, { same: !size || best.x.sk === size }));
     }
     return out;
   };
   const catLabel = (x) => [x.brand && !plain(x.name).includes(plain(x.brand)) ? brandOf(x.brand.toLowerCase()) : '', x.size].filter(Boolean).join(', ');
+  // Mengenangabe vergleichbar machen, immer in g oder ml: «1,5 L» wird «1500ml», «6 x 50 cl» wird «6x500ml»
+  const sizeKey = (v) => {
+    const m = String(v || '').toLowerCase().replace(/,/g, '.').replace(/×/g, 'x').match(/(?:(\d+)\s?x\s?)?(\d+(?:\.\d+)?)\s?(kg|g|l|dl|cl|ml)(?![a-z])/);
+    if (!m) return '';
+    const f = { kg: 1000, g: 1, l: 1000, dl: 100, cl: 10, ml: 1 }[m[3]];
+    const amount = Math.round(parseFloat(m[2]) * f * 100) / 100;
+    return `${m[1] ? `${parseInt(m[1], 10)}x` : ''}${amount}${m[3] === 'kg' || m[3] === 'g' ? 'g' : 'ml'}`;
+  };
+  // Offizielles Produktbild aus einem Sortiment. Nur wenn Name, Marke und Menge übereinstimmen,
+  // sonst lieber das eigene Foto als das Bild eines anderen Produkts.
+  const officialPic = (cats, name, detail) => {
+    const parts = String(detail || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const size = sizeKey(parts[parts.length - 1]) || sizeKey(name);
+    const brand = wordsOf(parts.length && !sizeKey(parts[0]) ? parts[0] : '').filter((w) => w.length > 2);
+    const words = wordsOf(name).filter((w) => !/^\d/.test(w));
+    if (!size || !brand.length || !words.length) return null;
+    let best = null;
+    for (const c of cats) for (const x of c.list) {
+      if (!x.img) continue;
+      if (x.sk !== size) continue;
+      if (!brand.some((w) => x.nw.includes(w) || x.bw.includes(w))) continue;
+      const f = fitScore(words, x);
+      if (f >= 4 && (!best || f > best.f)) best = { x, c, f };
+    }
+    return best ? { img: best.x.img, shop: best.c.name } : null;
+  };
   // Was kostet der ganze Einkauf? Pro Händler die Summe der gefundenen Produkte, dazu die günstigste Mischung.
   const basket = (lines) => {
     const per = new Map();
@@ -288,7 +319,7 @@
   const state = { items: [], shop: [], products: {}, prices: null, open: null, live: {}, knownLimit: 6, knownSrc: null, cats: [], tab: null, q: '', view: 'bestand', newId: null, openPrice: null, firstRows: true, firstStage: true };
   const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const nowISO = () => new Date().toISOString();
-  const saveItems = () => lsWrite(LS.items, state.items);
+  const saveItems = () => { lsWrite(LS.items, state.items); findBetterPics(); };
   const saveShop = () => lsWrite(LS.shop, state.shop);
 
   function load() {
@@ -298,6 +329,13 @@
     state.items = (Array.isArray(items) ? items : []).filter(ok).map((x) => Object.assign({}, x, { qty: qtyOf(x) }));
     state.shop = (Array.isArray(shop) ? shop : []).filter(ok).map((x) => Object.assign({}, x, { qty: qtyOf(x) }));
     state.products = products && typeof products === 'object' && !Array.isArray(products) ? products : {};
+  }
+  const CAT_IDS = ['aldi', 'denner', 'landi', 'lidl', 'ottos', 'volg'];
+  // Offizielle Bilder für Produkte im Kühlschrank, sobald ein Sortiment sie hergibt
+  const betterPics = new Map();
+  function findBetterPics() {
+    betterPics.clear();
+    for (const it of state.items) { const pic = officialPic(state.cats, it.name, it.detail); if (pic) betterPics.set(it.id, pic.img); }
   }
   async function loadJson(url) {
     try { const res = await fetch(url, { cache: 'no-cache' }); return res.ok ? await res.json() : null; }
@@ -309,12 +347,15 @@
     if (open && open.produkte && typeof open.produkte === 'object') state.open = open;
     if (state.view === 'einkauf') renderShop();
     // Ganze Sortimente: jede Woche neu geladen
-    for (const id of ['aldi', 'lidl']) {
+    for (const id of CAT_IDS) {
       loadJson(`data/katalog-${id}.json`).then((data) => {
         const cat = prepCat(id, data);
         if (!cat || !cat.list.length) return;
         state.cats = state.cats.filter((c) => c.id !== id).concat(cat).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+        const before = betterPics.size;
+        findBetterPics();
         if (state.view === 'einkauf') renderShop();
+        else if (betterPics.size !== before) { renderStage(); renderRows(); }
       });
     }
   }
@@ -344,11 +385,13 @@
     // 1. Sortimente der Händler: genau das gewählte Produkt, sonst das am besten passende
     const own = s.kat && state.cats.find((c) => c.id === s.kat.h);
     const exact = own ? own.list.find((x) => x.url === s.kat.u) : null;
-    if (exact) rows.push({ shop: own.name, preis: exact.preis, note: [`Sortiment vom ${shortDate(own.stand)}.`, ship(own.id)].filter(Boolean).join(' '), quelle: exact.url, src: 'kat' });
-    for (const o of catOffers(state.cats, s.name)) {
-      if (has(o.c.id)) continue;
+    const from = (c, x) => (c.aktion ? `Aktion diese Woche${x.statt ? `, statt ${money(x.statt)}` : ''}. Stand ${shortDate(c.stand)}.` : `Sortiment vom ${shortDate(c.stand)}.`);
+    if (exact) rows.push({ shop: own.name, preis: exact.preis, note: [from(own, exact), ship(shopKey(own.name))].filter(Boolean).join(' '), quelle: exact.url, src: 'kat' });
+    const size = sizeKey(s.detail) || sizeKey(s.name);
+    for (const o of catOffers(state.cats, s.name, size)) {
+      if (has(shopKey(o.c.name))) continue;
       const what = [o.x.name, catLabel(o.x)].filter(Boolean).join(', ');
-      rows.push({ shop: o.c.name, preis: o.x.preis, note: [`Passendstes Produkt: ${what}. Sortiment vom ${shortDate(o.c.stand)}.`, ship(o.c.id)].filter(Boolean).join(' '), quelle: o.x.url, src: 'kat' });
+      rows.push({ shop: o.c.name, preis: o.x.preis, other: !o.same, note: [`${o.same ? 'Passendstes Produkt' : 'Andere Packung'}: ${what}. ${from(o.c, o.x)}`, ship(shopKey(o.c.name))].filter(Boolean).join(' '), quelle: o.x.url, src: 'kat' });
     }
     // 2. Von Hand erhobene Preise
     const entry = priceEntry(state.prices, `${s.name} ${s.detail || ''}`);
@@ -361,7 +404,7 @@
       const where = `Gemeldet in ${a.o || 'einem Laden'} am ${shortDate(a.d)}${a.r ? ', Aktionspreis' : ''}.`;
       rows.push({ shop: a.l, preis: a.p, note: [where, ship(k)].filter(Boolean).join(' '), quelle: '', src: 'gemeldet' });
     }
-    rows.sort((a, b) => a.preis - b.preis || a.shop.localeCompare(b.shop, 'de'));
+    rows.sort((a, b) => (a.other ? 1 : 0) - (b.other ? 1 : 0) || a.preis - b.preis || a.shop.localeCompare(b.shop, 'de'));
     const out = { rows, entry };
     priceMemo.set(memoKey, out);
     return out;
@@ -372,12 +415,13 @@
   function fillPic(host, it, big) {
     host.replaceChildren();
     const mono = () => host.replaceChildren(el('span', 'mono', (String(it.name || '?').trim()[0] || '?').toUpperCase()));
-    const small = httpsUrl(it.img);
+    const small = httpsUrl((it.id && betterPics.get(it.id)) || it.img);
     if (!small) { mono(); return; }
     const large = big ? largePic(small) : small;
     const img = new Image();
     img.alt = '';
     img.decoding = 'async';
+    if (!big) img.loading = 'lazy';
     img.referrerPolicy = 'no-referrer';
     img.addEventListener('error', () => { if (img.src !== small) img.src = small; else mono(); });
     img.src = large;
@@ -627,7 +671,7 @@
     }
     const qty = qtyOf(s);
     for (const o of rows) {
-      const row = el('div', o.preis === rows[0].preis ? 'offer is-best' : 'offer');
+      const row = el('div', o.other ? 'offer is-part' : o.preis === rows[0].preis ? 'offer is-best' : 'offer');
       row.append(el('span', 'offer-shop', o.shop));
       row.append(el('span', 'offer-price', qty > 1 ? `${qty} × ${o.preis.toFixed(2)} = ${money(o.preis * qty)}` : money(o.preis)));
       if (o.note) row.append(el('span', 'offer-ship', o.note));
@@ -664,7 +708,7 @@
   }
   function renderSum(openItems) {
     const box = $('sum');
-    const b = basket(openItems.map((s) => ({ qty: qtyOf(s), rows: pricesFor(s).rows })));
+    const b = basket(openItems.map((s) => ({ qty: qtyOf(s), rows: pricesFor(s).rows.filter((o) => !o.other) })));
     box.hidden = !b.mix || openItems.length < 2;
     if (box.hidden) return;
     const shops = (state.prices && state.prices.haendler) || {};
@@ -722,7 +766,7 @@
         let panel = null;
         const paint = () => {
           const rows = pricesFor(s).rows, best = rows[0];
-          label.textContent = best ? `ab ${money(best.preis * qtyOf(s))} bei ${joinNames(Array.from(new Set(rows.filter((o) => o.preis === best.preis).map((o) => o.shop))))}` : 'Noch kein Preis';
+          label.textContent = best ? `ab ${money(best.preis * qtyOf(s))} bei ${joinNames(Array.from(new Set(rows.filter((o) => o.preis === best.preis && !o.other === !best.other).map((o) => o.shop))))}` : 'Noch kein Preis';
           line.setAttribute('aria-expanded', String(isOpen()));
           if (panel) { panel.remove(); panel = null; }
           if (isOpen()) { panel = offersPanel(s); li.append(panel); }
@@ -768,7 +812,7 @@
     return row;
   }
   // Ein Sortimentsprodukt in der Form, die Zeilen und Einkaufsliste erwarten
-  const catItem = (c, x) => ({ name: x.name, detail: catLabel(x), img: x.img, kat: { h: c.id, u: x.url }, line: [c.name, x.cat].filter(Boolean).join(', '), best: { l: c.name, o: '', d: c.stand, p: x.preis } });
+  const catItem = (c, x) => ({ name: x.name, detail: catLabel(x), img: x.img, kat: { h: c.id, u: x.url }, line: [c.name, c.aktion ? (x.statt ? `Aktion, statt ${money(x.statt)}` : 'Aktion') : x.cat].filter(Boolean).join(', '), best: { l: c.name, o: '', d: c.stand, p: x.preis } });
   const count = (n) => n.toLocaleString('de-CH');
   function renderKnown() {
     const reported = knownList();
@@ -789,7 +833,7 @@
     }));
     const cat = state.cats.find((c) => c.id === src.id);
     $('knownHint').textContent = cat
-      ? `Das ganze Sortiment von ${cat.name} mit Preis und Bild, Stand ${shortDate(cat.stand)}. Wird jede Woche neu geladen.`
+      ? (cat.aktion ? `Die Wochenaktionen von ${cat.name}, Stand ${shortDate(cat.stand)}. Das übrige Sortiment zeigt ${cat.name} online nicht.` : `Das Sortiment von ${cat.name} mit Preis und Bild, Stand ${shortDate(cat.stand)}. Wird jede Woche neu geladen.`)
       : 'Preise, die Leute in Schweizer Läden fotografiert und gemeldet haben, vor allem bei Migros und Coop.';
     const list = cat ? cat.list : reported;
     const ul = $('knownRows');
@@ -861,7 +905,7 @@
     box.append(own, msg);
     const words = term.toLowerCase().split(/\s+/).filter(Boolean);
     const pick = (x) => () => { addToShop(x); $('findInput').value = ''; box.hidden = true; render(); };
-    const fromCats = catSearch(state.cats, term, 8).map((h) => catItem(h.c, h.x));
+    const fromCats = catSearch(state.cats, term, 10).map((h) => catItem(h.c, h.x));
     for (const x of fromCats) box.insertBefore(knownRow(x, pick(x)), msg);
     const priced = knownList().filter((x) => words.every((w) => `${x.name} ${x.detail}`.toLowerCase().includes(w))).slice(0, fromCats.length ? 3 : 5);
     for (const x of priced) box.insertBefore(knownRow(x, pick(x)), msg);
@@ -930,7 +974,7 @@
     const it = current;
     if (!it) return;
     const n = daysLeft(it.mhd), tone = toneOf(n);
-    fillPic($('itemPic'), it);
+    fillPic($('itemPic'), it, true);
     $('itemTitle').textContent = it.name;
     const line = $('itemLine');
     const left = el('span', 'left', chipOf(n));
@@ -1169,8 +1213,9 @@
     if (r.hit) {
       $('fName').value = r.hit.name || '';
       $('fDetail').value = r.hit.detail || '';
-      form.img = httpsUrl(r.hit.img);
-      fillPic($('foundPic'), { name: r.hit.name, img: form.img });
+      const official = officialPic(state.cats, r.hit.name, r.hit.detail);
+      form.img = official ? official.img : httpsUrl(r.hit.img);
+      fillPic($('foundPic'), { name: r.hit.name, img: form.img }, true);
       $('foundMsg').textContent = parsed.mhd ? `Gefunden.${dateNote}` : 'Gefunden. Trag jetzt das Ablaufdatum ein.';
     } else {
       $('foundMsg').textContent = r.from === 'offline'

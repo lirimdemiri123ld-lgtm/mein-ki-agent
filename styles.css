@@ -102,7 +102,7 @@ main { flex: 1; padding-bottom: 28px; }
 .tab-n { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tabs.is-left { margin-top: 0; gap: 20px; flex-wrap: wrap; }
 .sum { margin: 6px 0 14px; padding: 16px 18px 8px; border-radius: 24px; background: var(--soft); }
-.sum .offer.is-part .offer-shop, .sum .offer.is-part .offer-price { color: var(--muted); font-weight: 600; }
+.offer.is-part .offer-shop, .offer.is-part .offer-price { color: var(--muted); font-weight: 600; }
 .sum h2 { font: 700 20px/1.2 var(--font-display); letter-spacing: -.01em; margin-bottom: 4px; }
 
 .wheel { position: relative; margin-top: 4px; }
