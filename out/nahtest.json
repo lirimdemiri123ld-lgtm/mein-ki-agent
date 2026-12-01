@@ -1,0 +1,62 @@
+{
+ "server": [
+  {
+   "h": "https://overpass-api.de/api/interpreter",
+   "status": 406,
+   "ms": 1159,
+   "cors": null,
+   "n": -1,
+   "kopf": "<html>\r\n<head><title>406 Not Acceptable</title></head>\r\n<body>\r\n<center><h1>406 Not Acceptable</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n"
+  },
+  {
+   "h": "https://overpass.private.coffee/api/interpreter",
+   "status": 429,
+   "ms": 1261,
+   "cors": null,
+   "n": -1,
+   "kopf": "Please include a meaningful User-Agent string with your requests to avoid rate-limiting.\n"
+  },
+  {
+   "h": "https://overpass.kumi.systems/api/interpreter",
+   "status": 429,
+   "ms": 1321,
+   "cors": null,
+   "n": -1,
+   "kopf": "Please include a meaningful User-Agent string with your requests to avoid rate-limiting.\n"
+  },
+  {
+   "h": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+   "status": 200,
+   "ms": 8050,
+   "cors": "*",
+   "n": 22,
+   "kopf": ""
+  }
+ ],
+ "app": {
+  "sichtbar": false,
+  "ms": 29555,
+  "meldung": "Der Kartendienst antwortet gerade nicht. Versuch es in einer Minute noch einmal.",
+  "liste": [],
+  "karte": {
+   "hidden": true,
+   "h": 0,
+   "kacheln": 0,
+   "pins": 0
+  },
+  "netz": [
+   {
+    "u": "https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%5Btimeout%3A20%5D%3Bnwr%5B%2",
+    "s": 502
+   },
+   {
+    "u": "https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%5Btimeout%3A20%5D%3Bnwr%5B%2",
+    "fail": "net::ERR_ABORTED"
+   }
+  ],
+  "fehler": [
+   "Failed to load resource: the server responded with a status of 404 ()",
+   "Failed to load resource: the server responded with a status of 502 ()"
+  ]
+ }
+}
