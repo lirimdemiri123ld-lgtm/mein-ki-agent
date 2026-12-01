@@ -16,13 +16,10 @@
   };
   const addDays = (n) => { const d = today(); d.setDate(d.getDate() + n); return d; };
   const daysLeft = (iso) => { const d = parseISO(iso); return d ? Math.round((d - today()) / DAY) : null; };
-  const statusOf = (it) => { const n = daysLeft(it.mhd); return n === null ? 'none' : n < 0 ? 'crit' : n <= 3 ? 'warn' : 'ok'; };
-  const dateLabel = (it) => {
-    const d = parseISO(it.mhd);
-    if (!d) return '';
-    const f = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${String(d.getFullYear()).slice(2)}`;
-    return it.art === 'verbrauch' ? `Verbr. bis ${f}` : it.art === 'geschaetzt' ? `Ca. bis ${f}` : `MHD ${f}`;
-  };
+  // Reifegrad: bestimmt Farbe und Dringlichkeit
+  const toneOf = (n) => n === null ? 'none' : n < 0 ? 'over' : n === 0 ? 'today' : n <= 3 ? 'soon' : 'ok';
+  const isUrgent = (it) => { const n = daysLeft(it.mhd); return n !== null && n <= 3; };
+  const countWord = (n) => n < 0 ? 'Abgelaufen' : n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${n} Tage`;
   const chipOf = (n) => n === null ? 'Kein Datum'
     : n < -1 ? `Seit ${-n} Tagen`
     : n === -1 ? 'Seit gestern'
@@ -35,61 +32,22 @@
     : n === 0 ? 'läuft heute ab'
     : n === 1 ? 'läuft morgen ab'
     : `noch ${n} Tage`;
+  const dateLabel = (it) => {
+    const d = parseISO(it.mhd);
+    if (!d) return '';
+    const f = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${String(d.getFullYear()).slice(2)}`;
+    return it.art === 'verbrauch' ? `Verbrauchen bis ${f}` : it.art === 'geschaetzt' ? `Etwa bis ${f}` : `Haltbar bis ${f}`;
+  };
+  const qtyOf = (x) => Math.min(99, Math.max(1, parseInt(x && x.qty, 10) || 1));
+  const metaOf = (it) => [it.detail, qtyOf(it) > 1 ? `${qtyOf(it)} Stück` : '', dateLabel(it)].filter(Boolean).join(', ');
   const sortItems = (list) => list.slice().sort((a, b) => {
     const da = parseISO(a.mhd) ? a.mhd : '9999', dbb = parseISO(b.mhd) ? b.mhd : '9999';
     return da < dbb ? -1 : da > dbb ? 1 : String(a.name).localeCompare(String(b.name), 'de');
   });
-
-  const CATS = [
-    ['milch', '🥛', 'Milch'], ['joghurt', '🥣', 'Joghurt'], ['kaese', '🧀', 'Käse'], ['butter', '🧈', 'Butter'],
-    ['eier', '🥚', 'Eier'], ['fleisch', '🍗', 'Fleisch'], ['fisch', '🐟', 'Fisch'], ['aufschnitt', '🥓', 'Aufschnitt'],
-    ['gemuese', '🥕', 'Gemüse'], ['salat', '🥬', 'Salat'], ['fruechte', '🍎', 'Früchte'], ['getraenk', '🧃', 'Getränke'],
-    ['glas', '🫙', 'Glas, Sauce'], ['reste', '🍱', 'Reste'], ['fertig', '🍕', 'Fertiges'], ['sonstiges', '🛒', 'Sonstiges'],
-  ];
-  const CAT_KEYS = CATS.map((c) => c[0]);
-  const GUESS = [
-    ['getraenk', /saft|bier|wein|wasser|cola|eistee|ice ?tea|limo|sirup|smoothie|getränk|prosecco|schorle/],
-    ['aufschnitt', /schinken|salami|aufschnitt|wurst|speck|cervelat|fleischkäse|landjäger|bündnerfleisch|mortadella/],
-    ['joghurt', /jogh?urt|quark|skyr|pudding|dessert/],
-    ['kaese', /käse|kaese|mozzarella|feta|gruy|emmentaler|parmesan|raclette|mascarpone|ricotta|halloumi/],
-    ['butter', /butter|margarine/],
-    ['eier', /(^|[^a-zäöü])ei(er)?($|[^a-zäöü])|eier/],
-    ['milch', /milch|rahm|sahne|kefir|drink/],
-    ['fisch', /fisch|lachs|thon|crevette|forelle|sushi/],
-    ['fleisch', /poulet|huhn|hähnchen|fleisch|rind|schwein|hack|steak|kalb|lamm|trut|geschnetzelt/],
-    ['glas', /konfi|marmelade|senf|ketchup|mayo|sauce|pesto|essiggurke|oliven|honig|aufstrich|dressing|hummus/],
-    ['salat', /salat|rucola|spinat|nüssli/],
-    ['gemuese', /rüebli|karotte|gemüse|gurke|tomate|zucchetti|paprika|peperoni|brokkoli|broccoli|lauch|zwiebel|kartoffel|pilz|champignon|kohl|sellerie|fenchel|aubergine|kürbis|radiesli|spargel/],
-    ['fruechte', /apfel|äpfel|birne|banane|beere|traube|orange|zitrone|frucht|früchte|obst|kiwi|mango|melone|pfirsich|aprikose|kirsche|zwetschge|ananas/],
-    ['fertig', /pizza|lasagne|fertig|teig|tortellini|ravioli|gnocchi|suppe|sandwich|wrap|tofu|vegi|plant/],
-    ['reste', /rest/],
-  ];
-  const guessCat = (name) => { const s = String(name || '').toLowerCase(); const hit = GUESS.find((g) => g[1].test(s)); return hit ? hit[0] : 'sonstiges'; };
-  const catOf = (it) => CATS.find((c) => c[0] === it.kat) || CATS.find((c) => c[0] === guessCat(it.name));
   const matches = (it, q) => { const s = q.trim().toLowerCase(); return !s || `${it.name} ${it.detail || ''}`.toLowerCase().includes(s); };
+  const longestWord = (s) => String(s).split(/\s+/).reduce((m, w) => Math.max(m, w.length), 1);
+  const money = (n) => `CHF ${Number(n).toFixed(2)}`;
 
-  // Kategorien von Open Food Facts auf die eigenen Symbole abbilden
-  const OFF_CATS = [
-    ['joghurt', /yogurt|yoghurt/],
-    ['kaese', /cheese/],
-    ['butter', /butters|margarine/],
-    ['eier', /:eggs|chicken-eggs/],
-    ['milch', /milks|creams|dairy-drinks|dairies/],
-    ['getraenk', /beverages|juices|waters|sodas|beers|wines/],
-    ['aufschnitt', /prepared-meats|hams|sausages|salami|charcuter|bacon/],
-    ['fisch', /seafood|fishes|salmon|tunas/],
-    ['fleisch', /meats|poultr|chicken|beef|pork/],
-    ['fertig', /meals|pizzas|sandwich|doughs|soups/],
-    ['glas', /jams|sauces|condiments|spreads|pickles|preserves|honeys|mustard/],
-    ['salat', /lettuces|salads|leaf-vegetables/],
-    ['gemuese', /vegetables|carrots|tomatoes|potatoes|mushrooms/],
-    ['fruechte', /fruits|apples|berries|bananas|citrus/],
-  ];
-  const catFromOff = (tags, name) => {
-    const s = (Array.isArray(tags) ? tags : []).filter((t) => !/plant-based-foods|fruits-and-vegetables-based/.test(String(t))).join(' ').toLowerCase();
-    const hit = s ? OFF_CATS.find((c) => c[1].test(s)) : null;
-    return hit ? hit[0] : guessCat(name);
-  };
   const httpsUrl = (u) => typeof u === 'string' && /^https:\/\//.test(u) ? u : '';
   const offProduct = (j) => {
     const p = j && j.status === 1 && j.product ? j.product : null;
@@ -101,7 +59,7 @@
       name: name.slice(0, 80),
       detail: [brand, str(p.quantity)].filter(Boolean).join(', ').slice(0, 80),
       img: httpsUrl(p.image_front_small_url) || httpsUrl(p.image_front_url),
-      kat: catFromOff(p.categories_tags, name),
+      ean: /^\d{8,14}$/.test(str(p.code)) ? str(p.code) : '',
     };
   };
 
@@ -166,20 +124,28 @@
     if (/^\(?01\)?\d{14}/.test(s)) return fromAis(parseAis(s));
     return { ean: '', mhd: '', art: '' };
   };
+
+  // Preisdaten: Eintrag zu einem Artikelnamen finden und Angebote ordnen
+  const priceEntry = (data, name) => {
+    const s = ` ${String(name || '').toLowerCase()} `;
+    const list = data && Array.isArray(data.produkte) ? data.produkte : [];
+    return list.find((p) => (p.treffer || []).some((t) => s.includes(String(t).toLowerCase())) && !(p.ohne || []).some((t) => s.includes(String(t).toLowerCase()))) || null;
+  };
+  const offersOf = (data, entry) => {
+    const shops = (data && data.haendler) || {};
+    return (entry.angebote || [])
+      .filter((a) => typeof a.preis === 'number' && shops[a.haendler])
+      .map((a) => ({ id: a.haendler, shop: shops[a.haendler].name, preis: a.preis, versand: shops[a.haendler].versand || '', quelle: httpsUrl(a.quelle) }))
+      .sort((a, b) => a.preis - b.preis || a.shop.localeCompare(b.shop, 'de'));
+  };
+  const joinNames = (names) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`;
   /* LOGIC-END */
 
-  const exampleItems = () => [
-    { id: 'ex1', name: 'Pouletbrust', detail: '300 g', mhd: toISO(addDays(-1)), art: 'verbrauch', kat: 'fleisch' },
-    { id: 'ex2', name: 'Vollrahm', detail: '2.5 dl', mhd: toISO(addDays(1)), art: 'mhd', kat: 'milch' },
-    { id: 'ex3', name: 'Naturejoghurt', detail: '500 g', mhd: toISO(addDays(3)), art: 'mhd', kat: 'joghurt' },
-    { id: 'ex4', name: 'Rüebli', detail: '1 kg', mhd: toISO(addDays(9)), art: 'geschaetzt', kat: 'gemuese' },
-  ];
-
   const ICON = {
-    fridge: '<path d="M5 6a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6Z"/><path d="M5 10h14"/><path d="M15 7v6"/>',
-    grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+    plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    minus: '<path d="M5 12h14"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
-    out: '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
   };
   const svg = (name) => {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -195,7 +161,7 @@
   let storageOk = true;
   const lsRead = (k, fallback) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v === null ? fallback : v; } catch (e) { return fallback; } };
   const lsWrite = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { storageOk = false; } };
-  const state = { items: [], shop: [], products: {}, cat: 'all', q: '', view: 'bestand', newId: null };
+  const state = { items: [], shop: [], products: {}, prices: null, q: '', view: 'bestand', newId: null, openPrice: null };
   const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const nowISO = () => new Date().toISOString();
   const saveItems = () => lsWrite(LS.items, state.items);
@@ -204,146 +170,251 @@
   function load() {
     try { localStorage.setItem('kd.test', '1'); localStorage.removeItem('kd.test'); } catch (e) { storageOk = false; }
     const items = lsRead(LS.items, []), shop = lsRead(LS.shop, []), products = lsRead(LS.products, {});
-    state.items = Array.isArray(items) ? items.filter((x) => x && typeof x === 'object' && x.id) : [];
-    state.shop = Array.isArray(shop) ? shop.filter((x) => x && typeof x === 'object' && x.id) : [];
+    const ok = (x) => x && typeof x === 'object' && x.id && x.name;
+    state.items = (Array.isArray(items) ? items : []).filter(ok).map((x) => Object.assign({}, x, { qty: qtyOf(x) }));
+    state.shop = (Array.isArray(shop) ? shop : []).filter(ok).map((x) => Object.assign({}, x, { qty: qtyOf(x) }));
     state.products = products && typeof products === 'object' && !Array.isArray(products) ? products : {};
   }
+  async function loadPrices() {
+    try {
+      const res = await fetch('data/preise.json', { cache: 'no-cache' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && Array.isArray(data.produkte)) { state.prices = data; if (state.view === 'einkauf') renderShop(); }
+    } catch (e) { /* ohne Preisdaten weiter */ }
+  }
 
-  /* ---------- Darstellung ---------- */
-  const onList = (name) => { const k = String(name).trim().toLowerCase(); return state.shop.some((s) => !s.done && String(s.name).trim().toLowerCase() === k); };
-  const dayFmt = new Intl.DateTimeFormat('de-CH', { weekday: 'long', day: 'numeric', month: 'long' });
-
-  function route() { state.view = location.hash === '#einkauf' ? 'einkauf' : 'bestand'; }
-
-  // Produktfoto, sonst Kategoriebild, sonst Emoji
-  function picOf(it, host) {
-    const c = catOf(it);
-    const icon = `icons/${c[0]}.webp`;
+  /* ---------- Bilder ---------- */
+  // Produktfoto, sonst der Anfangsbuchstabe als Monogramm
+  function fillPic(host, it) {
+    host.replaceChildren();
+    const mono = () => host.replaceChildren(el('span', 'mono', (String(it.name || '?').trim()[0] || '?').toUpperCase()));
+    if (!httpsUrl(it.img)) { mono(); return; }
     const img = new Image();
-    let photo = !!httpsUrl(it.img);
     img.alt = '';
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
-    img.addEventListener('error', () => {
-      if (photo) { photo = false; img.src = icon; return; }
-      img.remove();
-      host.append(el('span', 'emoji', c[1]));
-    });
-    img.src = photo ? it.img : icon;
+    img.addEventListener('error', mono);
+    img.src = it.img;
     host.append(img);
   }
 
+  /* ---------- Darstellung ---------- */
+  const onList = (name) => { const k = String(name).trim().toLowerCase(); return state.shop.find((s) => !s.done && String(s.name).trim().toLowerCase() === k) || null; };
+  function route() { state.view = location.hash === '#einkauf' ? 'einkauf' : 'bestand'; }
+
   function render() {
     const bestand = state.view === 'bestand';
-    const isExample = state.items.length === 0;
-    const all = sortItems(isExample ? exampleItems() : state.items);
     const open = state.shop.filter((x) => !x.done).length;
-    const urgent = all.filter((it) => { const k = statusOf(it); return k === 'crit' || k === 'warn'; }).length;
-
-    $('title').textContent = bestand ? 'Mein Kühlschrank' : 'Einkaufsliste';
-    let sub;
-    if (!bestand) sub = open === 0 ? 'Nichts offen' : open === 1 ? '1 Artikel offen' : `${open} Artikel offen`;
-    else if (isExample) sub = dayFmt.format(today());
-    else sub = `${all.length} ${all.length === 1 ? 'Produkt' : 'Produkte'} · ${urgent ? `${urgent} bald aufbrauchen` : 'alles frisch'}`;
-    $('subline').textContent = sub;
-    $('manualBtn').hidden = !bestand;
-    $('searchBox').hidden = !bestand || isExample;
-    $('storeNote').hidden = storageOk;
-
     $('viewBestand').hidden = !bestand;
     $('viewEinkauf').hidden = bestand;
     if (bestand) { $('tabBestand').setAttribute('aria-current', 'page'); $('tabEinkauf').removeAttribute('aria-current'); }
     else { $('tabEinkauf').setAttribute('aria-current', 'page'); $('tabBestand').removeAttribute('aria-current'); }
     $('shopCount').textContent = String(open);
     $('shopCount').hidden = open === 0;
-
-    renderStock(all, isExample);
-    renderShop();
+    $('storeNote').hidden = storageOk;
+    if (bestand) { renderStage(); renderRows(); } else { renderShop(); }
     state.newId = null;
   }
 
-  function renderCats(all) {
-    const box = $('cats');
-    const present = CATS.filter((c) => all.some((it) => catOf(it)[0] === c[0]));
-    if (state.cat !== 'all' && !present.some((c) => c[0] === state.cat)) state.cat = 'all';
-    box.hidden = present.length < 2;
-    box.replaceChildren();
-    if (box.hidden) return;
-    const make = (key, label, fill) => {
-      const b = el('button', 'cat');
+  /* ---------- Bühne: ein Produkt pro Farbfläche ---------- */
+  let deckWatch = null;
+  const slides = () => Array.from($('deck').children);
+  function activate(slide) {
+    const all = slides(), i = all.indexOf(slide);
+    if (i < 0) return;
+    all.forEach((s) => s.classList.toggle('is-on', s === slide));
+    Array.from($('dots').children).forEach((d, k) => d.classList.toggle('is-on', k === i));
+    $('prevBtn').disabled = i === 0;
+    $('nextBtn').disabled = i === all.length - 1;
+  }
+  function slideOf(o) {
+    const s = el('article', 'slide');
+    s.dataset.tone = o.tone;
+    s.dataset.key = o.key;
+    s.setAttribute('aria-roledescription', 'Folie');
+    s.setAttribute('aria-label', o.label);
+    const mask = el('p', 'count-mask');
+    const word = el('span', 'count', o.word);
+    word.style.setProperty('--len', String(longestWord(o.word)));
+    mask.append(word);
+    const body = el('div', 'slide-body');
+    const text = el('div', 'slide-text');
+    text.append(el('h2', 'slide-name', o.name));
+    if (o.meta) text.append(el('p', 'slide-meta', o.meta));
+    body.append(text, o.art);
+    const actions = el('div', 'slide-actions');
+    for (const a of o.actions) {
+      const b = el('button', a.ink ? 'pill is-ink' : 'pill', a.text);
       b.type = 'button';
-      b.setAttribute('aria-pressed', String(state.cat === key));
-      const pic = el('span', 'cat-img');
-      fill(pic);
-      b.append(pic, el('span', '', label));
-      b.addEventListener('click', () => { state.cat = key; render(); });
-      return b;
-    };
-    box.append(make('all', 'Alle', (pic) => pic.append(svg('grid'))));
-    for (const c of present) {
-      box.append(make(c[0], c[2], (pic) => {
-        const img = new Image();
-        img.alt = '';
-        img.addEventListener('error', () => { img.remove(); pic.textContent = c[1]; });
-        img.src = `icons/${c[0]}.webp`;
-        pic.append(img);
+      b.addEventListener('click', a.run);
+      actions.append(b);
+    }
+    s.append(el('p', 'kicker', o.kicker), mask, body, actions);
+    return s;
+  }
+  function renderStage() {
+    const deck = $('deck');
+    const before = slides(), onNow = before.find((s) => s.classList.contains('is-on'));
+    const keepKey = onNow ? onNow.dataset.key : null;
+    const items = sortItems(state.items);
+    const urgent = items.filter(isUrgent);
+    const list = [];
+    if (!items.length) {
+      list.push(slideOf({
+        key: 'leer', tone: 'ok', label: 'Kühlschrank ist leer', kicker: 'Noch leer', word: 'Scannen',
+        name: 'Halte einen Strichcode vor die Kamera.', meta: 'Name und Foto kommen automatisch. Du trägst nur das Ablaufdatum ein.',
+        art: el('div', 'bars'), actions: [{ text: 'Erstes Produkt scannen', ink: true, run: openScanner }],
       }));
+    } else if (!urgent.length) {
+      const next = items.find((it) => daysLeft(it.mhd) !== null);
+      const art = el('div', 'photo');
+      if (next) fillPic(art, next);
+      list.push(slideOf({
+        key: 'frisch', tone: 'ok', label: 'Alles frisch', kicker: 'Nichts drängt', word: 'Alles frisch',
+        name: next ? `Als Nächstes: ${next.name}` : 'Kein Produkt hat ein Datum.', meta: next ? relLong(daysLeft(next.mhd)) : '',
+        art: next ? art : el('div', 'bars'), actions: next ? [{ text: 'Ansehen', ink: true, run: () => openItem(next) }] : [{ text: 'Scannen', ink: true, run: openScanner }],
+      }));
+    } else {
+      urgent.forEach((it, i) => {
+        const n = daysLeft(it.mhd);
+        const art = el('div', 'photo');
+        fillPic(art, it);
+        list.push(slideOf({
+          key: it.id, tone: toneOf(n), label: `${i + 1} von ${urgent.length}: ${it.name}, ${relLong(n)}`,
+          kicker: n < -1 ? `Seit ${-n} Tagen` : n === -1 ? 'Seit gestern' : 'Zuerst essen',
+          word: countWord(n), name: it.name, meta: metaOf(it), art,
+          actions: [{ text: 'Aufgebraucht', ink: true, run: () => useOne(it, false) }, { text: 'Mehr', run: () => openItem(it) }],
+        }));
+      });
     }
+    let idx = Math.max(0, list.findIndex((s) => s.dataset.key === keepKey));
+    if (keepKey !== null && list[idx].dataset.key === keepKey) list[idx].classList.add('is-on');   // gleiche Fläche: ohne erneuten Auftritt
+    deck.replaceChildren(...list);
+    const dots = $('dots');
+    dots.replaceChildren(...list.map(() => el('i')));
+    $('deckFoot').hidden = list.length < 2;
+    if (deckWatch) deckWatch.disconnect();
+    deckWatch = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting && e.intersectionRatio >= 0.6) activate(e.target); }, { root: deck, threshold: [0.6] });
+    list.forEach((s) => deckWatch.observe(s));
+    if (idx > 0) deck.scrollLeft = idx * deck.clientWidth;
+    const first = list[idx];
+    requestAnimationFrame(() => requestAnimationFrame(() => activate(first)));
   }
+  const stepDeck = (dir) => { const d = $('deck'); d.scrollBy({ left: dir * d.clientWidth, behavior: 'smooth' }); };
+  $('prevBtn').addEventListener('click', () => stepDeck(-1));
+  $('nextBtn').addEventListener('click', () => stepDeck(1));
+  $('deck').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepDeck(1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); stepDeck(-1); }
+  });
 
-  function gridOf(title, items, isExample, hot) {
-    const group = el('div', 'group');
-    const head = el('div', 'group-head');
-    head.append(el('h2', '', title));
-    if (!isExample) head.append(el('span', hot ? 'count is-hot' : 'count', String(items.length)));
-    const grid = el('ul', 'grid');
-    for (const it of items) { const li = el('li'); li.append(cardOf(it, isExample)); grid.append(li); }
-    group.append(head, grid);
-    return group;
-  }
-
-  function renderStock(all, isExample) {
-    const box = $('groups');
-    box.replaceChildren();
-    $('welcome').hidden = !isExample;
-    if (isExample) {
-      $('cats').hidden = true;
-      box.append(gridOf('So sieht es später aus', all, true, false));
-      return;
+  /* ---------- Liste ---------- */
+  function renderRows() {
+    const items = sortItems(state.items);
+    $('shelf').hidden = items.length === 0;
+    $('searchBox').hidden = items.length < 7;
+    const list = items.filter((it) => matches(it, state.q));
+    $('tally').textContent = items.length === 1 ? '1 Produkt' : `${items.length} Produkte`;
+    const ul = $('rows');
+    ul.replaceChildren();
+    for (const it of list) {
+      const n = daysLeft(it.mhd);
+      const li = el('li');
+      const row = el('button', 'row');
+      row.type = 'button';
+      row.setAttribute('aria-label', `${it.name}, ${relLong(n)}. Öffnen`);
+      row.addEventListener('click', () => openItem(it));
+      if (it.id === state.newId) row.classList.add('is-new');
+      const thumb = el('span', 'thumb');
+      thumb.setAttribute('aria-hidden', 'true');
+      fillPic(thumb, it);
+      const main = el('span', 'row-main');
+      main.append(el('span', 'row-name', it.name));
+      const meta = [it.detail, dateLabel(it)].filter(Boolean).join(', ');
+      if (meta) main.append(el('span', 'row-meta', meta));
+      const end = el('span', 'row-end');
+      if (qtyOf(it) > 1) end.append(el('span', 'qty', `${qtyOf(it)}×`));
+      const left = el('span', 'left', chipOf(n));
+      left.dataset.tone = toneOf(n);
+      end.append(left);
+      row.append(thumb, main, end);
+      li.append(row);
+      ul.append(li);
     }
-    renderCats(all);
-    const list = all.filter((it) => (state.cat === 'all' || catOf(it)[0] === state.cat) && matches(it, state.q));
-    const pick = (keys) => list.filter((it) => keys.includes(statusOf(it)));
-    const urgent = pick(['crit', 'warn']), fresh = pick(['ok']), undated = pick(['none']);
-    if (urgent.length) box.append(gridOf('Zuerst aufbrauchen', urgent, false, true));
-    if (fresh.length) box.append(gridOf('Frisch', fresh, false, false));
-    if (undated.length) box.append(gridOf('Ohne Datum', undated, false, false));
-    if (!list.length) box.append(el('p', 'empty', state.q.trim() ? `Nichts gefunden für «${state.q.trim()}».` : 'In dieser Kategorie ist nichts.'));
+    if (!list.length && items.length) { const li = el('li'); li.append(el('p', 'empty', `Nichts gefunden für «${state.q.trim()}».`)); ul.append(li); }
   }
 
-  function cardOf(it, isExample) {
-    const n = daysLeft(it.mhd), key = statusOf(it);
-    const card = el(isExample ? 'div' : 'button', 'card');
-    if (!isExample) {
-      card.type = 'button';
-      card.setAttribute('aria-label', `${it.name}, ${relLong(n)}. Aktionen öffnen`);
-      card.addEventListener('click', () => openItem(it));
-      if (it.id === state.newId) card.classList.add('is-new');
+  /* ---------- Mengen-Knöpfe ---------- */
+  function bump(out, n) { out.textContent = String(n); out.classList.remove('is-bump'); void out.offsetWidth; out.classList.add('is-bump'); }
+  function stepperOf(get, set, label, small) {
+    const box = el('div', small ? 'stepper is-small' : 'stepper');
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', label);
+    const minus = el('button'), plus = el('button'), out = el('output', '', String(get()));
+    minus.type = 'button'; plus.type = 'button';
+    minus.setAttribute('aria-label', 'Eins weniger');
+    plus.setAttribute('aria-label', 'Eins mehr');
+    minus.append(svg('minus')); plus.append(svg('plus'));
+    const sync = () => { minus.disabled = get() <= 1; plus.disabled = get() >= 99; };
+    minus.addEventListener('click', () => { set(Math.max(1, get() - 1)); bump(out, get()); sync(); });
+    plus.addEventListener('click', () => { set(Math.min(99, get() + 1)); bump(out, get()); sync(); });
+    sync();
+    box.append(minus, out, plus);
+    return box;
+  }
+
+  /* ---------- Einkauf ---------- */
+  const SHOPS = [
+    ['Migros', (q) => `https://www.migros.ch/de/search?query=${q}`],
+    ['Coop', (q) => `https://www.coop.ch/de/search/?text=${q}`],
+    ['Aldi', (q) => `https://www.aldi-suisse.ch/de/suchergebnisse?q=${q}`],
+    ['Lidl', (q) => `https://www.lidl.ch/q/de-CH/search?q=${q}`],
+  ];
+  function offersPanel(s) {
+    const box = el('div', 'offers');
+    const entry = priceEntry(state.prices, `${s.name} ${s.detail || ''}`);
+    const foot = el('p', 'offers-foot');
+    if (!entry) {
+      box.append(el('p', 'results-msg', 'Für dieses Produkt sind noch keine Preise hinterlegt. Du kannst beim Händler nachsehen:'));
+      const links = el('div', 'actions');
+      for (const shop of SHOPS) {
+        const a = el('a', 'pill', shop[0]);
+        a.href = shop[1](encodeURIComponent(s.name));
+        a.target = '_blank';
+        a.rel = 'noopener';
+        links.append(a);
+      }
+      box.append(links);
+      return box;
     }
-    const pic = el('span', 'card-img');
-    pic.setAttribute('aria-hidden', 'true');
-    pic.append(el('span', `badge b-${key}`, chipOf(n)));
-    picOf(it, pic);
-    const body = el('span', 'card-body');
-    body.append(el('span', 'card-name', it.name));
-    if (it.detail) body.append(el('span', 'card-meta', it.detail));
-    const date = dateLabel(it);
-    if (date) body.append(el('span', 'card-meta', date));
-    card.append(pic, body);
-    return card;
+    const offers = offersOf(state.prices, entry), qty = qtyOf(s);
+    offers.forEach((o, i) => {
+      const row = el('div', i === 0 || o.preis === offers[0].preis ? 'offer is-best' : 'offer');
+      row.append(el('span', 'offer-shop', o.shop));
+      row.append(el('span', 'offer-price', qty > 1 ? `${qty} × ${o.preis.toFixed(2)} = ${money(o.preis * qty)}` : money(o.preis)));
+      if (o.versand) row.append(el('span', 'offer-ship', o.versand));
+      box.append(row);
+    });
+    for (const id of entry.fehlt || []) {
+      const shop = state.prices.haendler && state.prices.haendler[id];
+      if (!shop) continue;
+      const row = el('div', 'offer');
+      row.append(el('span', 'offer-shop', shop.name), el('span', 'offer-price', 'kein Preis'), el('span', 'offer-ship', 'Für diesen Händler habe ich keinen Preis gefunden.'));
+      box.append(row);
+    }
+    const d = parseISO(state.prices.stand);
+    foot.append(document.createTextNode(`${entry.name}, ${entry.menge}. Stand ${d ? `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}` : 'unbekannt'}, ohne Gewähr. Quellen: `));
+    offers.filter((o) => o.quelle).forEach((o, i) => {
+      if (i) foot.append(document.createTextNode(', '));
+      const a = el('a', '', o.shop);
+      a.href = o.quelle; a.target = '_blank'; a.rel = 'noopener';
+      foot.append(a);
+    });
+    foot.append(document.createTextNode('.'));
+    box.append(foot);
+    return box;
   }
-
-  /* ---------- Einkaufsliste ---------- */
   function renderShop() {
     const byAge = (a, b) => String(a.createdAt) < String(b.createdAt) ? -1 : 1;
     const openItems = state.shop.filter((x) => !x.done).sort(byAge);
@@ -351,79 +422,159 @@
     const ul = $('shopList');
     ul.replaceChildren();
     for (const s of openItems.concat(done)) {
-      const li = el('li', s.done ? 'shop-row is-done' : 'shop-row');
+      const li = el('li', s.done ? 'shop-item is-done' : 'shop-item');
+      const top = el('div', 'shop-top');
       const cb = el('input');
       cb.type = 'checkbox'; cb.id = `shop-${s.id}`; cb.checked = !!s.done;
+      cb.setAttribute('aria-label', `${s.name} gekauft`);
       cb.addEventListener('change', () => { s.done = cb.checked; saveShop(); render(); });
-      const lab = el('label', '', s.name);
-      lab.htmlFor = cb.id;
-      const price = el('button', 'price-btn', 'Preise');
-      price.type = 'button';
-      price.hidden = !!s.done;
-      price.setAttribute('aria-label', `Preise für ${s.name} ansehen`);
-      price.addEventListener('click', () => openPrices(s.name));
+      const thumb = el('span', 'thumb');
+      thumb.setAttribute('aria-hidden', 'true');
+      fillPic(thumb, s);
+      const text = el('div', 'row-main');
+      text.append(el('span', 'shop-name', s.name));
+      if (s.detail) text.append(el('span', 'row-meta', s.detail));
       const rm = el('button', 'icon-btn');
       rm.type = 'button';
       rm.append(svg('x'));
       rm.setAttribute('aria-label', `${s.name} von der Liste entfernen`);
       rm.addEventListener('click', () => { state.shop = state.shop.filter((x) => x.id !== s.id); saveShop(); render(); });
-      li.append(cb, lab, price, rm);
+      top.append(cb, thumb, text, rm);
+      li.append(top);
+      if (!s.done) {
+        const tools = el('div', 'shop-tools');
+        tools.append(stepperOf(() => qtyOf(s), (v) => { s.qty = v; saveShop(); refreshPrice(); }, `Stückzahl ${s.name}`, true));
+        const entry = priceEntry(state.prices, `${s.name} ${s.detail || ''}`);
+        const line = el('button', entry ? 'price-line' : 'price-line is-none');
+        line.type = 'button';
+        const label = el('span');
+        line.append(label, svg('down'));
+        const isOpen = () => state.openPrice === s.id;
+        let panel = null;
+        const paint = () => {
+          if (entry) {
+            const offers = offersOf(state.prices, entry), best = offers[0];
+            label.textContent = best ? `ab ${money(best.preis * qtyOf(s))} bei ${joinNames(offers.filter((o) => o.preis === best.preis).map((o) => o.shop))}` : 'Noch keine Preise';
+          } else { label.textContent = 'Noch keine Preise'; }
+          line.setAttribute('aria-expanded', String(isOpen()));
+          if (panel) { panel.remove(); panel = null; }
+          if (isOpen()) { panel = offersPanel(s); li.append(panel); }
+        };
+        const refreshPrice = paint;
+        line.addEventListener('click', () => { state.openPrice = isOpen() ? null : s.id; renderShop(); });
+        tools.append(line);
+        li.append(tools);
+        paint();
+      }
       ul.append(li);
     }
     const any = state.shop.length > 0;
-    ul.hidden = !any;
     $('shopEmpty').hidden = any;
     $('shopActions').hidden = !any;
     $('clearDoneBtn').hidden = done.length === 0;
     $('copyBtn').hidden = openItems.length === 0;
-
-    const chips = $('suggestChips');
-    chips.replaceChildren();
-    const seen = new Set();
-    for (const it of sortItems(state.items)) {
-      const key = statusOf(it), name = String(it.name || '').trim(), k = name.toLowerCase();
-      if ((key !== 'crit' && key !== 'warn') || !name || seen.has(k) || onList(name)) continue;
-      seen.add(k);
-      const b = el('button', 'pick-chip', `+ ${name}`);
-      b.type = 'button';
-      b.addEventListener('click', () => addToShop(name));
-      chips.append(b);
-    }
-    $('suggest').hidden = chips.childElementCount === 0;
   }
-
-  function addToShop(name) {
-    const n = String(name).trim().slice(0, 80);
-    if (!n) return null;
-    if (onList(n)) { toast(`${n} steht schon auf der Liste.`); return null; }
-    const row = { id: rid(), name: n, done: false, createdAt: nowISO() };
+  function addToShop(p, quiet) {
+    const name = String(p.name || '').trim().slice(0, 80);
+    if (!name) return null;
+    const have = onList(name);
+    if (have) {
+      have.qty = Math.min(99, qtyOf(have) + 1);
+      saveShop();
+      if (!quiet) toast(`${name}: jetzt ${have.qty} Stück auf der Liste.`);
+      return { id: have.id, bumped: true };
+    }
+    const row = { id: rid(), name, detail: str(p.detail).slice(0, 80), img: httpsUrl(p.img), ean: str(p.ean), qty: 1, done: false, createdAt: nowISO() };
     state.shop.push(row);
     saveShop();
-    render();
-    return row.id;
+    if (!quiet) toast(`${name} steht auf der Liste.`);
+    return { id: row.id, bumped: false };
   }
 
-  // Suche beim Händler öffnen. Die Adressen für Migros, Coop und Aldi sind nicht automatisch geprüft.
-  const SHOPS = [
-    ['Migros', (q) => `https://www.migros.ch/de/search?query=${q}`],
-    ['Coop', (q) => `https://www.coop.ch/de/search/?text=${q}`],
-    ['Aldi', (q) => `https://www.aldi-suisse.ch/de/suchergebnisse?q=${q}`],
-    ['Lidl', (q) => `https://www.lidl.ch/q/de-CH/search?q=${q}`],
-  ];
-  function openPrices(name) {
-    $('priceTitle').textContent = `${name}: Preise ansehen`;
-    const box = $('priceLinks');
-    box.replaceChildren();
-    for (const shop of SHOPS) {
-      const a = el('a', 'btn is-wide is-shop');
-      a.href = shop[1](encodeURIComponent(name));
-      a.target = '_blank';
-      a.rel = 'noopener';
-      a.append(el('span', '', shop[0]), svg('out'));
-      box.append(a);
-    }
-    $('priceSheet').showModal();
+  // Produktsuche über Open Food Facts
+  async function fetchJson(url, ms) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms);
+    try { const res = await fetch(url, { signal: ctl.signal }); return { ok: res.ok, status: res.status, json: res.ok ? await res.json() : null }; }
+    finally { clearTimeout(timer); }
   }
+  const OFF_FIELDS = 'code,product_name,product_name_de,product_name_fr,brands,quantity,image_front_small_url,image_front_url';
+  async function findProducts(term) {
+    const q = `search_terms=${encodeURIComponent(term)}&search_simple=1&action=process&json=1&page_size=12&fields=${OFF_FIELDS}`;
+    const urls = [
+      `https://ch.openfoodfacts.org/cgi/search.pl?${q}`,
+      `https://world.openfoodfacts.org/cgi/search.pl?${q}&tagtype_0=countries&tag_contains_0=contains&tag_0=switzerland`,
+    ];
+    for (const url of urls) {
+      try {
+        const r = await fetchJson(url, 12000);
+        if (r.ok && r.json && Array.isArray(r.json.products)) {
+          const seen = new Set();
+          return r.json.products.map((p) => offProduct({ status: 1, product: p })).filter((p) => {
+            if (!p) return false;
+            const k = `${p.name}|${p.detail}`.toLowerCase();
+            if (seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          }).slice(0, 8);
+        }
+      } catch (e) { /* nächste Adresse versuchen */ }
+    }
+    return null;
+  }
+  let findRun = 0;
+  $('findForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const term = $('findInput').value.trim();
+    const box = $('results');
+    if (!term) { box.hidden = true; return; }
+    const run = ++findRun;
+    box.hidden = false;
+    box.replaceChildren();
+    const own = el('button', 'row');
+    own.type = 'button';
+    const ownPic = el('span', 'thumb');
+    fillPic(ownPic, { name: term });
+    const ownMain = el('span', 'row-main');
+    ownMain.append(el('span', 'row-name', `«${term}» so auf die Liste`));
+    const ownAdd = el('span', 'add-btn');
+    ownAdd.append(svg('plus'));
+    own.append(ownPic, ownMain, ownAdd);
+    own.addEventListener('click', () => { addToShop({ name: term }); $('findInput').value = ''; box.hidden = true; render(); });
+    const msg = el('p', 'results-msg', 'Suche läuft …');
+    msg.setAttribute('role', 'status');
+    box.append(own, msg);
+    const found = await findProducts(term);
+    if (run !== findRun) return;
+    if (found === null) { msg.textContent = 'Die Produktdatenbank antwortet gerade nicht. Du kannst den Artikel trotzdem so hinzufügen.'; return; }
+    if (!found.length) { msg.textContent = 'Kein passendes Produkt gefunden.'; return; }
+    msg.remove();
+    for (const p of found) {
+      const row = el('button', 'row');
+      row.type = 'button';
+      row.setAttribute('aria-label', `${p.name} auf die Liste`);
+      const pic = el('span', 'thumb');
+      fillPic(pic, p);
+      const main = el('span', 'row-main');
+      main.append(el('span', 'row-name', p.name));
+      if (p.detail) main.append(el('span', 'row-meta', p.detail));
+      const add = el('span', 'add-btn');
+      add.append(svg('plus'));
+      row.append(pic, main, add);
+      row.addEventListener('click', () => { addToShop(p); $('findInput').value = ''; box.hidden = true; render(); });
+      box.append(row);
+    }
+  });
+  $('clearDoneBtn').addEventListener('click', () => { state.shop = state.shop.filter((x) => !x.done); saveShop(); render(); });
+  $('copyBtn').addEventListener('click', () => {
+    const lines = state.shop.filter((x) => !x.done).map((x) => `- ${qtyOf(x) > 1 ? `${qtyOf(x)}× ` : ''}${x.name}`);
+    const text = ['Einkaufsliste'].concat(lines).join('\n');
+    const fallback = () => { $('copyText').value = text; $('copySheet').showModal(); $('copyText').select(); };
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) { fallback(); return; }
+      navigator.clipboard.writeText(text).then(() => toast('Die Liste ist kopiert.'), fallback);
+    } catch (e) { fallback(); }
+  });
 
   /* ---------- Meldung unten ---------- */
   let toastTimer = null, toastUndo = null;
@@ -431,6 +582,8 @@
     $('toastText').textContent = text;
     toastUndo = undo || null;
     $('toastUndo').hidden = !undo;
+    $('toast').hidden = true;
+    void $('toast').offsetWidth;
     $('toast').hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { $('toast').hidden = true; toastUndo = null; }, undo ? 8000 : 4000);
@@ -439,66 +592,98 @@
 
   /* ---------- Bögen ---------- */
   const closeSheet = (id) => { const d = $(id); if (d.open) d.close(); };
-  for (const id of ['scanSheet', 'formSheet', 'itemSheet', 'priceSheet', 'copySheet']) {
+  for (const id of ['scanSheet', 'formSheet', 'itemSheet', 'copySheet']) {
     const d = $(id);
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   }
   $('scanClose').addEventListener('click', () => closeSheet('scanSheet'));
   $('formClose').addEventListener('click', () => closeSheet('formSheet'));
   $('itemClose').addEventListener('click', () => closeSheet('itemSheet'));
-  $('priceClose').addEventListener('click', () => closeSheet('priceSheet'));
   $('copyClose').addEventListener('click', () => closeSheet('copySheet'));
 
-  /* ---------- Produkt ansehen ---------- */
+  /* ---------- Produkt ansehen, aufbrauchen ---------- */
   let current = null;
-  function openItem(it) {
-    current = it;
-    const n = daysLeft(it.mhd), key = statusOf(it);
-    const pic = $('itemPic');
-    pic.replaceChildren();
-    picOf(it, pic);
+  function paintItem() {
+    const it = current;
+    if (!it) return;
+    const n = daysLeft(it.mhd), tone = toneOf(n);
+    fillPic($('itemPic'), it);
     $('itemTitle').textContent = it.name;
     const line = $('itemLine');
-    line.replaceChildren(el('span', `badge is-inline b-${key}`, chipOf(n)));
-    const meta = [it.detail, dateLabel(it)].filter(Boolean).join(' · ');
+    const left = el('span', 'left', chipOf(n));
+    left.dataset.tone = tone;
+    line.replaceChildren(left);
+    const meta = [it.detail, dateLabel(it)].filter(Boolean).join(', ');
     if (meta) line.append(el('span', '', meta));
-    const advice = key === 'crit'
+    const advice = tone === 'over'
       ? (it.art === 'verbrauch' ? 'Verbrauchsdatum überschritten. Nicht mehr essen.'
         : it.art === 'geschaetzt' ? 'Die geschätzte Haltbarkeit ist vorbei. Sieh dir das Produkt an, bevor du es verwendest.'
         : 'Mindesthaltbarkeit überschritten. Ansehen, riechen, probieren: oft ist es noch gut.')
-      : key === 'warn' ? 'Als Nächstes aufbrauchen.'
+      : tone === 'today' || tone === 'soon' ? 'Als Nächstes aufbrauchen.'
       : it.art === 'geschaetzt' ? 'Das Datum ist geschätzt, nicht aufgedruckt.' : '';
-    $('itemAdvice').textContent = advice;
-    $('itemAdvice').hidden = !advice;
-    $('itemSheet').showModal();
+    const box = $('itemAdvice');
+    box.textContent = advice;
+    box.dataset.tone = tone === 'ok' || tone === 'none' ? 'none' : tone;
+    box.hidden = !advice;
+    $('itemQty').textContent = String(qtyOf(it));
+    $('itemMinus').disabled = qtyOf(it) <= 1;
+    $('itemPlus').disabled = qtyOf(it) >= 99;
+    const many = qtyOf(it) > 1;
+    $('actBuy').textContent = many ? 'Eins aufgebraucht und nachkaufen' : 'Aufgebraucht und nachkaufen';
+    $('actUsed').textContent = many ? 'Eins aufgebraucht' : 'Aufgebraucht';
+    $('actTrash').textContent = many ? 'Alle entsorgt' : 'Entsorgt';
   }
-  function consume(kind) {
+  function openItem(it) { current = it; paintItem(); $('itemSheet').showModal(); }
+  function setItemQty(v) {
     const it = current;
     if (!it) return;
-    closeSheet('itemSheet');
-    state.items = state.items.filter((x) => x.id !== it.id);
+    it.qty = v;
     saveItems();
-    let shopId = null;
-    if (kind === 'buy' && !onList(it.name)) shopId = addToShop(it.name);
+    bump($('itemQty'), v);
+    paintItem();
+    renderStage();
+    renderRows();
+  }
+  $('itemMinus').addEventListener('click', () => current && setItemQty(Math.max(1, qtyOf(current) - 1)));
+  $('itemPlus').addEventListener('click', () => current && setItemQty(Math.min(99, qtyOf(current) + 1)));
+  // Eines aufbrauchen: Stückzahl sinkt, das letzte Stück entfernt den Eintrag
+  function useOne(it, rebuy) {
+    closeSheet('itemSheet');
+    const before = qtyOf(it);
+    const wasIndex = state.items.indexOf(it);
+    if (before > 1) it.qty = before - 1; else state.items = state.items.filter((x) => x !== it);
+    saveItems();
+    const added = rebuy ? addToShop(it, true) : null;
     render();
-    const text = kind === 'buy' ? `${it.name} steht jetzt auf der Einkaufsliste.`
-      : kind === 'used' ? `${it.name} ist aufgebraucht.` : `${it.name} ist entsorgt.`;
-    toast(text, () => {
-      state.items.push(it);
+    const rest = before > 1 ? ` Noch ${before - 1} übrig.` : '';
+    toast(rebuy ? `${it.name} aufgebraucht und auf der Liste.${rest}` : `${it.name} aufgebraucht.${rest}`, () => {
+      if (before > 1) it.qty = before; else if (!state.items.includes(it)) state.items.splice(Math.max(0, wasIndex), 0, it);
       saveItems();
-      if (shopId) { state.shop = state.shop.filter((x) => x.id !== shopId); saveShop(); }
+      if (added) {
+        const row = state.shop.find((x) => x.id === added.id);
+        if (row && added.bumped) row.qty = Math.max(1, qtyOf(row) - 1);
+        else state.shop = state.shop.filter((x) => x.id !== added.id);
+        saveShop();
+      }
       render();
     });
   }
-  $('actBuy').addEventListener('click', () => consume('buy'));
-  $('actUsed').addEventListener('click', () => consume('used'));
-  $('actTrash').addEventListener('click', () => consume('trash'));
+  function discard(it) {
+    closeSheet('itemSheet');
+    const wasIndex = state.items.indexOf(it);
+    state.items = state.items.filter((x) => x !== it);
+    saveItems();
+    render();
+    toast(`${it.name} entsorgt.`, () => { state.items.splice(Math.max(0, wasIndex), 0, it); saveItems(); render(); });
+  }
+  $('actBuy').addEventListener('click', () => current && useOne(current, true));
+  $('actUsed').addEventListener('click', () => current && useOne(current, false));
+  $('actTrash').addEventListener('click', () => current && discard(current));
   $('actEdit').addEventListener('click', () => { const it = current; closeSheet('itemSheet'); if (it) openForm(it, null); });
 
   /* ---------- Scanner mit Live-Kamera ---------- */
   const scan = { stream: null, engine: null, active: false, busy: false, timer: 0, canvas: document.createElement('canvas'), torch: false };
   const hasCamera = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
@@ -555,7 +740,7 @@
       scan.busy = false;
       if (code && scan.active) {
         const parsed = parseCode(code);
-        if (parsed.ean) { finishScan(parsed); return; }
+        if (parsed.ean) { finishScan(parsed, true); return; }
         $('scanMsg').textContent = 'Das ist kein Produkt-Strichcode. Halte den Code mit den Ziffern darunter in den Rahmen.';
       }
     }
@@ -565,16 +750,20 @@
     scan.active = false;
     clearTimeout(scan.timer);
     if (scan.stream) { for (const t of scan.stream.getTracks()) t.stop(); scan.stream = null; }
-    const v = $('scanVideo');
-    v.srcObject = null;
+    $('scanVideo').srcObject = null;
+    $('camBox').classList.remove('is-hit');
     scan.torch = false;
     $('torchBtn').hidden = true;
   }
-  function finishScan(parsed) {
+  function finishScan(parsed, flash) {
+    scan.active = false;
+    clearTimeout(scan.timer);
     if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) { /* ohne Vibration */ } }
-    stopCamera();
-    closeSheet('scanSheet');
-    onCode(parsed);
+    const done = () => { stopCamera(); closeSheet('scanSheet'); onCode(parsed); };
+    if (!flash) { done(); return; }
+    $('camBox').classList.add('is-hit');     // Rahmen leuchtet kurz auf
+    $('scanMsg').textContent = 'Erkannt.';
+    setTimeout(done, 260);
   }
   async function openScanner() {
     if ($('scanSheet').open) return;
@@ -632,25 +821,21 @@
     e.preventDefault();
     const parsed = parseCode($('typeInput').value.replace(/\s/g, ''));
     if (!parsed.ean) { $('scanMsg').textContent = 'Die Nummer hat 8 oder 13 Ziffern. Prüf sie und versuch es noch einmal.'; return; }
-    finishScan(parsed);
+    finishScan(parsed, false);
   });
-  for (const id of ['scanBtn', 'searchScan', 'firstScan']) $(id).addEventListener('click', openScanner);
+  $('scanBtn').addEventListener('click', openScanner);
 
   /* ---------- Produkt in der Datenbank suchen ---------- */
   async function lookup(ean) {
     const known = state.products[ean];
     if (known && known.name) return { hit: Object.assign({}, known), from: 'local' };
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 9000);
     try {
-      const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(ean)}.json?lc=de&fields=code,product_name,product_name_de,product_name_fr,brands,quantity,image_front_small_url,image_front_url,categories_tags`;
-      const res = await fetch(url, { signal: ctl.signal });
-      if (res.status === 404) return { hit: null, from: 'missing' };
-      if (!res.ok) return { hit: null, from: 'offline' };
-      const hit = offProduct(await res.json());
+      const r = await fetchJson(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(ean)}.json?lc=de&fields=${OFF_FIELDS}`, 9000);
+      if (r.status === 404) return { hit: null, from: 'missing' };
+      if (!r.ok) return { hit: null, from: 'offline' };
+      const hit = offProduct(r.json);
       return hit ? { hit, from: 'off' } : { hit: null, from: 'missing' };
     } catch (e) { return { hit: null, from: 'offline' }; }
-    finally { clearTimeout(timer); }
   }
   async function onCode(parsed) {
     openForm(null, parsed);
@@ -661,9 +846,8 @@
     if (r.hit) {
       $('fName').value = r.hit.name || '';
       $('fDetail').value = r.hit.detail || '';
-      $('fCat').value = CAT_KEYS.includes(r.hit.kat) ? r.hit.kat : '';
       form.img = httpsUrl(r.hit.img);
-      showFound();
+      fillPic($('foundPic'), { name: r.hit.name, img: form.img });
       $('foundMsg').textContent = parsed.mhd ? `Gefunden.${dateNote}` : 'Gefunden. Trag jetzt das Ablaufdatum ein.';
     } else {
       $('foundMsg').textContent = r.from === 'offline'
@@ -674,43 +858,40 @@
   }
 
   /* ---------- Produkt erfassen und bearbeiten ---------- */
-  const form = { mode: 'new', id: null, createdAt: null, ean: '', img: '' };
-  {
-    const sel = $('fCat');
-    const auto = el('option', '', 'Automatisch');
-    auto.value = '';
-    sel.append(auto);
-    for (const c of CATS) { const o = el('option', '', c[2]); o.value = c[0]; sel.append(o); }
-  }
-  function showFound() {
-    const pic = $('foundPic');
-    pic.replaceChildren();
-    picOf({ name: $('fName').value, kat: $('fCat').value || guessCat($('fName').value), img: form.img }, pic);
-  }
+  const form = { mode: 'new', id: null, createdAt: null, ean: '', img: '', qty: 1, guess: false };
+  const setFormQty = (v) => { form.qty = v; bump($('fQty'), v); $('qtyMinus').disabled = v <= 1; $('qtyPlus').disabled = v >= 99; };
+  $('qtyMinus').addEventListener('click', () => setFormQty(Math.max(1, form.qty - 1)));
+  $('qtyPlus').addEventListener('click', () => setFormQty(Math.min(99, form.qty + 1)));
   function openForm(item, scanned) {
     form.mode = item ? 'edit' : 'new';
     form.id = item ? item.id : null;
     form.createdAt = item ? item.createdAt || null : null;
     form.ean = item ? item.ean || '' : scanned ? scanned.ean : '';
     form.img = item ? httpsUrl(item.img) : '';
+    form.guess = item ? item.art === 'geschaetzt' : false;
     $('itemForm').reset();
     $('fName').value = item ? item.name || '' : '';
     $('fDetail').value = item ? item.detail || '' : '';
-    $('fCat').value = item && CAT_KEYS.includes(item.kat) ? item.kat : '';
     $('fDate').value = item && parseISO(item.mhd) ? item.mhd : scanned && scanned.mhd ? scanned.mhd : '';
-    $('fArt').value = item && item.art ? item.art : scanned && scanned.art ? scanned.art : 'mhd';
-    $('formTitle').textContent = item ? 'Produkt bearbeiten' : 'Neues Produkt';
+    const art = item && item.art ? item.art : scanned && scanned.art ? scanned.art : 'mhd';
+    $('artVerbrauch').checked = art === 'verbrauch';
+    $('artMhd').checked = art !== 'verbrauch';
+    form.qty = item ? qtyOf(item) : 1;
+    $('fQty').textContent = String(form.qty);
+    $('qtyMinus').disabled = form.qty <= 1;
+    $('qtyPlus').disabled = form.qty >= 99;
+    $('formTitle').textContent = item ? 'Bearbeiten' : 'Neues Produkt';
     $('formSave').textContent = item ? 'Speichern' : 'In den Kühlschrank';
     $('formSaveNext').hidden = !!item || !scanned || !hasCamera();
     $('formError').hidden = true;
     // Nach einem Scan steht das Datum zuoberst, sonst der Name
-    const order = scanned ? ['fieldDate', 'fieldArt', 'fieldName', 'fieldMore'] : ['fieldName', 'fieldMore', 'fieldDate', 'fieldArt'];
+    const order = scanned ? ['fieldDate', 'fieldQty', 'fieldName', 'fieldMore'] : ['fieldName', 'fieldMore', 'fieldDate', 'fieldQty'];
     for (const id of order) $('itemForm').insertBefore($(id), $('formError'));
     $('foundBox').hidden = !scanned;
     if (scanned) {
       $('foundEan').textContent = `Nummer ${scanned.ean}`;
       $('foundMsg').textContent = 'Produkt wird gesucht …';
-      showFound();
+      fillPic($('foundPic'), { name: '…' });
     }
     $('formSheet').showModal();
   }
@@ -718,10 +899,11 @@
   $('dateChips').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || b.dataset.plus === undefined) return;
-    if (b.dataset.plus === '') { $('fDate').value = ''; return; }
+    if (b.dataset.plus === '') { $('fDate').value = ''; form.guess = false; return; }
     $('fDate').value = toISO(addDays(Number(b.dataset.plus)));
-    $('fArt').value = 'geschaetzt';
+    form.guess = true;
   });
+  $('fDate').addEventListener('input', () => { form.guess = false; });
   function saveForm(next) {
     $('formError').hidden = true;
     const name = $('fName').value.trim();
@@ -732,9 +914,9 @@
       id: form.id || rid(),
       name: name.slice(0, 80),
       detail: $('fDetail').value.trim().slice(0, 80),
-      kat: $('fCat').value || guessCat(name),
+      qty: form.qty,
       mhd,
-      art: mhd ? $('fArt').value : '',
+      art: !mhd ? '' : form.guess ? 'geschaetzt' : $('artVerbrauch').checked ? 'verbrauch' : 'mhd',
       ean: form.ean || '',
       img: form.img || '',
       createdAt: form.createdAt || nowISO(),
@@ -743,62 +925,38 @@
     if (i >= 0) state.items[i] = item; else state.items.push(item);
     saveItems();
     if (item.ean) {
-      state.products[item.ean] = { name: item.name, detail: item.detail, kat: item.kat, img: item.img };
+      state.products[item.ean] = { name: item.name, detail: item.detail, img: item.img };
       lsWrite(LS.products, state.products);
     }
     closeSheet('formSheet');
-    state.cat = 'all';
     state.q = '';
     $('q').value = '';
     if (state.view !== 'bestand') { location.hash = '#bestand'; route(); }
     if (isNew) state.newId = item.id;
     render();
-    toast(isNew ? `${item.name} ist im Kühlschrank.` : `${item.name} ist gespeichert.`);
+    toast(isNew ? `${item.name} ist im Kühlschrank.` : `${item.name} gespeichert.`);
     if (next) openScanner();
   }
   $('itemForm').addEventListener('submit', (e) => { e.preventDefault(); saveForm(false); });
   $('formSaveNext').addEventListener('click', () => saveForm(true));
 
-  /* ---------- Einkaufsliste: Eingabe und Aktionen ---------- */
-  $('shopForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (addToShop($('shopInput').value)) $('shopInput').value = '';
-  });
-  $('clearDoneBtn').addEventListener('click', () => { state.shop = state.shop.filter((x) => !x.done); saveShop(); render(); });
-  $('copyBtn').addEventListener('click', () => {
-    const lines = state.shop.filter((x) => !x.done).map((x) => `- ${x.name}`);
-    const text = ['Einkaufsliste'].concat(lines).join('\n');
-    const fallback = () => { $('copyText').value = text; $('copySheet').showModal(); $('copyText').select(); };
-    try {
-      if (!navigator.clipboard || !navigator.clipboard.writeText) { fallback(); return; }
-      navigator.clipboard.writeText(text).then(() => toast('Die Liste ist kopiert.'), fallback);
-    } catch (e) { fallback(); }
-  });
-
   /* ---------- Suche, Ansicht, Tageswechsel ---------- */
-  $('q').addEventListener('input', () => { state.q = $('q').value; renderStock(sortItems(state.items), false); });
+  $('q').addEventListener('input', () => { state.q = $('q').value; renderRows(); });
   window.addEventListener('hashchange', () => {
     if (location.hash === '#scan') { history.replaceState(null, '', '#bestand'); route(); render(); openScanner(); return; }
     route(); render(); window.scrollTo(0, 0);
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) closeSheet('scanSheet'); else render(); });
-
-  // Bilder, die nicht laden, durch eine einfache Form ersetzen
-  {
-    const logo = $('logoImg');
-    const noLogo = () => { $('logo').replaceChildren(svg('fridge')); };
-    logo.addEventListener('error', noLogo);
-    if (logo.complete && logo.naturalWidth === 0) noLogo();
-    const art = $('welcomeImg');
-    const noArt = () => { art.parentElement.hidden = true; };
-    art.addEventListener('error', noArt);
-    if (art.complete && art.naturalWidth === 0) noArt();
-  }
+  let lastDay = toISO(today());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { closeSheet('scanSheet'); return; }
+    if (toISO(today()) !== lastDay) { lastDay = toISO(today()); render(); }
+  });
 
   load();
   const startWithScan = location.hash === '#scan';
   if (startWithScan) history.replaceState(null, '', '#bestand');
   route();
   render();
+  loadPrices();
   if (startWithScan) openScanner();
 })();

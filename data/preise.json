@@ -1,0 +1,24 @@
+{
+  "stand": "2026-12-01",
+  "hinweis": "Von Hand zusammengetragene Preise aus den Websites der Händler. Sie können sich jederzeit ändern.",
+  "haendler": {
+    "aldi": { "name": "Aldi", "versand": "Lieferung über ALDI-now, zuzüglich Verpackungs- und Lieferkosten." },
+    "lidl": { "name": "Lidl", "versand": "Nur in der Filiale, kein Versand." },
+    "migros": { "name": "Migros", "versand": "Heimlieferung ab CHF 99 Bestellwert. Liefergebühr CHF 7.90, ab CHF 200 Bestellwert CHF 2.90 (laut PCtipp, 31.08.2026)." },
+    "coop": { "name": "Coop", "versand": "" }
+  },
+  "produkte": [
+    {
+      "name": "Red Bull Energy Drink",
+      "menge": "Dose 250 ml",
+      "treffer": ["red bull", "redbull"],
+      "ohne": ["zero", "sugarfree", "zuckerfrei", "edition", "355", "473", "6x", "6 x", "24x", "24 x"],
+      "angebote": [
+        { "haendler": "aldi", "preis": 1.49, "quelle": "https://www.aldi-now.ch/de/red-bull-energy-drink-original/288331001" },
+        { "haendler": "lidl", "preis": 1.49, "quelle": "https://sortiment.lidl.ch/de/catalog/product/view/id/15725/s/red-bull-energy-drink-0003117/category/80/" },
+        { "haendler": "migros", "preis": 1.50, "quelle": "https://www.migros.ch/de/brand/red-bull" }
+      ],
+      "fehlt": ["coop"]
+    }
+  ]
+}
