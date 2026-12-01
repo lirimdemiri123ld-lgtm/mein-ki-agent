@@ -365,6 +365,28 @@
     }
     return out.sort((a, b) => a.d - b.d).slice(0, limit);
   };
+  // Aufgedrucktes Datum aus gelesenem Text: 12.03.2027, 12/03/27, 12-03-27, 12 03 27, 2027-03-12, 03.2027 (dann Monatsende).
+  // Nur plausible Daten zählen (höchstens 60 Tage zurück, höchstens 6 Jahre voraus); stehen mehrere da, gilt das späteste.
+  const readDate = (text, todayIso) => {
+    const t = String(text || '').replace(/[oO]/g, '0').replace(/[lI|]/g, '1'), base = parseISO(todayIso);
+    if (!base) return '';
+    const lo = new Date(base), hi = new Date(base);
+    lo.setDate(lo.getDate() - 60); hi.setFullYear(hi.getFullYear() + 6);
+    const found = [];
+    const take = (y, m, d) => {
+      const year = y < 100 ? 2000 + y : y;
+      if (m < 1 || m > 12 || year < 2000) return;
+      const day = d || new Date(year, m, 0).getDate(), iso = `${year}-${pad(m)}-${pad(day)}`, dt = parseISO(iso);
+      if (dt && dt >= lo && dt <= hi) found.push(iso);
+    };
+    let m;
+    const dmy = /(?:^|[^\d])(\d{1,2})\s?[./\-\s]\s?(\d{1,2})\s?[./\-\s]\s?(\d{4}|\d{2})(?!\d)/g;
+    while ((m = dmy.exec(t))) { take(+m[3], +m[2], +m[1]); dmy.lastIndex = m.index + 1; }
+    const ymd = /(?:^|[^\d])(20\d{2})[./\-](\d{2})[./\-](\d{2})(?!\d)/g;
+    while ((m = ymd.exec(t))) take(+m[1], +m[2], +m[3]);
+    if (!found.length) { const my = /(?:^|[^\d./\-])(\d{1,2})\s?[./\-]\s?(20\d{2})(?!\d)/g; while ((m = my.exec(t))) take(+m[2], +m[1], 0); }
+    return found.sort().pop() || '';
+  };
   /* LOGIC-END */
 
   const ICON = {
@@ -1426,9 +1448,76 @@
     } catch (e) { return ''; }
     finally { eng.reader.reset(); }
   }
+  /* Ablaufdatum lesen: nach dem Strichcode bleibt die Kamera offen und liest das aufgedruckte Datum */
+  const ocr = { worker: null, loading: null, failed: false, canvas: document.createElement('canvas') };
+  const wantDateScan = () => lsRead('kd.mhdScan', true) !== false;
+  function loadOcr() {
+    if (ocr.worker || ocr.failed) return Promise.resolve(ocr.worker);
+    if (!ocr.loading) {
+      ocr.loading = (async () => {
+        const at = (f) => new URL(`vendor/tess/${f}`, location.href).href;
+        if (!window.Tesseract) await loadScript('vendor/tess/tesseract.min.js');
+        const w = await window.Tesseract.createWorker('eng', 1, { workerPath: at('worker.min.js'), corePath: at(''), langPath: at(''), gzip: true });
+        await w.setParameters({ tessedit_char_whitelist: '0123456789./-: ', tessedit_pageseg_mode: '11' });
+        ocr.worker = w;
+        return w;
+      })().catch(() => { ocr.failed = true; ocr.loading = null; return null; });
+    }
+    return ocr.loading;
+  }
+  // Der Ausschnitt im Rahmen, grau und kontrastreich: so liest die Texterkennung gedruckte Ziffern am besten
+  function dateCrop(video) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return null;
+    // Das Video füllt den 4:3-Kasten (object-fit: cover); der Rahmen liegt bei 10–90 % der Breite und 26–74 % der Höhe
+    const boxRatio = 4 / 3, vr = vw / vh;
+    const visW = vr > boxRatio ? vh * boxRatio : vw, visH = vr > boxRatio ? vh : vw / boxRatio;
+    const sx = (vw - visW) / 2 + visW * 0.1, sy = (vh - visH) / 2 + visH * 0.26, sw = visW * 0.8, sh = visH * 0.48;
+    const c = ocr.canvas, scale = Math.min(2, 1100 / sw);
+    c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.filter = 'grayscale(1) contrast(1.6)';
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    ctx.filter = 'none';
+    return c;
+  }
+  function startDateScan(parsed) {
+    scan.mode = 'date'; scan.pending = parsed; scan.seen = []; scan.reads = 0;
+    $('camBox').classList.remove('is-hit');
+    $('scanTitle').textContent = 'Ablaufdatum scannen';
+    $('typeBtn').hidden = true; $('typeForm').hidden = true;
+    $('skipDateBtn').hidden = false;
+    $('scanMsg').textContent = ocr.worker ? 'Strichcode erkannt. Halte jetzt das aufgedruckte Datum in den Rahmen.' : 'Strichcode erkannt. Die Texterkennung wird geladen …';
+    scan.active = true;
+    tick();
+  }
+  async function tickDate(v) {
+    const w = await loadOcr();
+    if (scan.mode !== 'date' || !scan.active) return;
+    if (!w) { $('scanMsg').textContent = 'Die Texterkennung liess sich nicht laden. Trag das Datum von Hand ein.'; finishScan(scan.pending, false); return; }
+    const crop = dateCrop(v);
+    if (!crop) return;
+    let text = '';
+    try { text = (await w.recognize(crop)).data.text; } catch (e) { text = ''; }
+    if (scan.mode !== 'date' || !scan.active) return;
+    scan.reads++;
+    const iso = readDate(text, toISO(today()));
+    if (iso) {
+      // Erst wenn dasselbe Datum zweimal gelesen wurde, gilt es: ein einzelner Lesefehler soll kein falsches Datum setzen
+      if (scan.seen.includes(iso)) { finishScan(Object.assign({}, scan.pending, { mhd: iso, art: 'mhd', read: true }), true); return; }
+      scan.seen.push(iso);
+      if (scan.seen.length > 4) scan.seen.shift();
+    }
+    $('scanMsg').textContent = scan.reads < 12 ? 'Halte das aufgedruckte Datum ruhig in den Rahmen.' : 'Ich kann das Datum nicht sicher lesen. Geh näher ran, schalt das Licht ein oder trag es von Hand ein.';
+  }
   async function tick() {
     if (!scan.active) return;
     const v = $('scanVideo');
+    if (scan.mode === 'date') {
+      if (v.readyState >= 2 && !scan.busy) { scan.busy = true; try { await tickDate(v); } finally { scan.busy = false; } }
+      if (scan.active && scan.mode === 'date') scan.timer = setTimeout(tick, 150);
+      return;
+    }
     if (v.readyState >= 2 && !scan.busy) {
       scan.busy = true;
       let code = '';
@@ -1436,7 +1525,11 @@
       scan.busy = false;
       if (code && scan.active) {
         const parsed = parseCode(code);
-        if (parsed.ean) { finishScan(parsed, true); return; }
+        if (parsed.ean) {
+          // Stand das Datum nicht schon im Code, liest die Kamera es als Nächstes vom Aufdruck
+          if (!parsed.mhd && wantDateScan()) { scan.active = false; if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) { /* ohne Vibration */ } } $('camBox').classList.add('is-hit'); setTimeout(() => { if ($('scanSheet').open && scan.stream) startDateScan(parsed); }, 320); return; }
+          finishScan(parsed, true); return;
+        }
         $('scanMsg').textContent = 'Das ist kein Produkt-Strichcode. Halte den Code mit den Ziffern darunter in den Rahmen.';
       }
     }
@@ -1444,6 +1537,7 @@
   }
   function stopCamera() {
     scan.active = false;
+    scan.mode = 'code'; scan.pending = null;
     clearTimeout(scan.timer);
     if (scan.stream) { for (const t of scan.stream.getTracks()) t.stop(); scan.stream = null; }
     $('scanVideo').srcObject = null;
@@ -1465,6 +1559,11 @@
     if ($('scanSheet').open) return;
     $('typeForm').hidden = true;
     $('typeInput').value = '';
+    scan.mode = 'code'; scan.pending = null;
+    $('scanTitle').textContent = 'Strichcode scannen';
+    $('typeBtn').hidden = false; $('skipDateBtn').hidden = true;
+    $('dateScanOn').checked = wantDateScan();
+    if (wantDateScan()) loadOcr();          // schon laden, während der Strichcode gesucht wird
     $('camBox').hidden = false;
     $('scanMsg').textContent = 'Kamera wird gestartet …';
     $('scanSheet').showModal();
@@ -1519,6 +1618,12 @@
     if (!parsed.ean) { $('scanMsg').textContent = 'Die Nummer hat 8 oder 13 Ziffern. Prüf sie und versuch es noch einmal.'; return; }
     finishScan(parsed, false);
   });
+  $('skipDateBtn').addEventListener('click', () => { if (scan.pending) finishScan(scan.pending, false); });
+  $('dateScanOn').addEventListener('change', () => {
+    lsWrite('kd.mhdScan', $('dateScanOn').checked);
+    if ($('dateScanOn').checked) loadOcr();
+    else if (scan.mode === 'date' && scan.pending) finishScan(scan.pending, false);
+  });
   $('scanBtn').addEventListener('click', openScanner);
 
   /* ---------- Produkt in der Datenbank suchen ---------- */
@@ -1538,7 +1643,7 @@
     const ean = parsed.ean;
     const r = await lookup(ean);
     if (!$('formSheet').open || form.ean !== ean) return;
-    const dateNote = parsed.mhd ? ' Das Ablaufdatum stand im Code.' : '';
+    const dateNote = parsed.read ? ' Das Ablaufdatum habe ich vom Aufdruck gelesen: prüf es kurz.' : parsed.mhd ? ' Das Ablaufdatum stand im Code.' : '';
     if (r.hit) {
       $('fName').value = r.hit.name || '';
       $('fDetail').value = r.hit.detail || '';
