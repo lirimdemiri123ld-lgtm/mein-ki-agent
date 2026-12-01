@@ -587,9 +587,11 @@
     if (tab !== state.tab) spin = true;
     state.tab = tab;
     const u = g.zuerst.length, n = all.length;
-    $('heroSub').textContent = !n ? 'Noch ist nichts drin.'
-      : u ? `${u === 1 ? '1 Produkt solltest' : `${u} Produkte solltest`} du zuerst essen.`
-      : `Nichts drängt. ${n === 1 ? '1 Produkt ist' : `${n} Produkte sind`} frisch.`;
+    $('title').textContent = !n ? 'Was ist im Kühlschrank?' : u ? `${u === 1 ? '1 Produkt' : `${u} Produkte`} zuerst essen` : 'Alles frisch';
+    $('heroSub').textContent = !n ? 'Scanne dein erstes Produkt. Name und Foto kommen automatisch.'
+      : u ? `${n === 1 ? '1 Produkt' : `${n} Produkte`} im Kühlschrank.`
+      : `${n === 1 ? '1 Produkt' : `${n} Produkte`} im Kühlschrank, nichts drängt.`;
+    $('cueBtn').textContent = !n ? 'So geht es' : u ? 'Zeigen, was zuerst' : 'Zeigen, was drin ist';
     const tabs = $('tabs');
     tabs.hidden = n === 0;
     tabs.replaceChildren(...TABS.map(([id, text]) => {
@@ -617,7 +619,9 @@
       list = g[tab].map((it, i) => { stageMap.set(it.id, it); return plateOf(it, i); });
     }
     deck.classList.remove('is-leaving');
-    deck.classList.toggle('is-spin', !!spin);
+    const seen = deckSeen || calm();
+    deck.classList.toggle('is-spin', !!spin && seen);
+    deck.classList.toggle('is-wait', !!spin && !seen);
     deck.replaceChildren(...list);
     const target = list.find((s) => s.dataset.key === keepKey) || list[0];
     $('cap').dataset.key = spin ? '' : target.dataset.key;
@@ -631,6 +635,40 @@
     if (calm()) { go(); return; }
     $('deck').classList.add('is-leaving');
     setTimeout(go, 260);
+  }
+  // Auftakt: Scrollen zieht den Kühlschrank zurück, Kippen des Handys kippt ihn mit
+  let deckSeen = false, introRaf = 0;
+  new IntersectionObserver((entries, io) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    deckSeen = true;
+    io.disconnect();
+    const d = $('deck');
+    if (d.classList.contains('is-wait')) { d.classList.remove('is-wait'); void d.offsetWidth; d.classList.add('is-spin'); }
+  }, { threshold: 0.45 }).observe($('deck'));
+  window.addEventListener('scroll', () => {
+    if (introRaf) return;
+    introRaf = requestAnimationFrame(() => {
+      introRaf = 0;
+      const intro = $('intro'), h = intro.offsetHeight || 1;
+      intro.style.setProperty('--s', Math.min(1, Math.max(0, window.scrollY / (h * 0.85))).toFixed(3));
+    });
+  }, { passive: true });
+  $('cueBtn').addEventListener('click', () => ($('tabs').hidden ? $('deck') : $('tabs')).scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }));
+  const tiltTo = (rx, ry) => { const f = $('fridge'); f.style.setProperty('--rx', `${rx.toFixed(2)}deg`); f.style.setProperty('--ry', `${ry.toFixed(2)}deg`); };
+  const clampTo = (v, m) => Math.max(-m, Math.min(m, v));
+  let rest = null;
+  if (!calm()) {
+    window.addEventListener('deviceorientation', (e) => {
+      if (typeof e.beta !== 'number' || typeof e.gamma !== 'number') return;
+      // Ruhelage folgt langsam der Haltung, damit der Kühlschrank nicht schief stehen bleibt
+      rest = rest ? { b: rest.b * 0.97 + e.beta * 0.03, g: rest.g * 0.97 + e.gamma * 0.03 } : { b: e.beta, g: e.gamma };
+      tiltTo(clampTo((rest.b - e.beta) * 0.5, 9), clampTo((e.gamma - rest.g) * 0.6, 12));
+    }, { passive: true });
+    $('intro').addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = $('intro').getBoundingClientRect();
+      tiltTo(clampTo((0.5 - (e.clientY - r.top) / r.height) * 14, 9), clampTo(((e.clientX - r.left) / r.width - 0.5) * 20, 12));
+    });
   }
   let wheelRaf = 0;
   $('deck').addEventListener('scroll', () => {
