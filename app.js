@@ -49,18 +49,41 @@
   const money = (n) => `CHF ${Number(n).toFixed(2)}`;
 
   const httpsUrl = (u) => typeof u === 'string' && /^https:\/\//.test(u) ? u : '';
+  // Marke: als Text ("Red Bull, X") oder als Liste von Kennungen ("xx:red-bull")
+  const brandOf = (b) => {
+    const first = Array.isArray(b) ? String(b[0] || '') : String(b || '').split(',')[0];
+    const s = first.replace(/^[a-z]{2}:/, '').replace(/-/g, ' ').trim();
+    return s && s === s.toLowerCase() ? s.replace(/(^|\s)\S/g, (c) => c.toUpperCase()) : s;
+  };
   const offProduct = (j) => {
     const p = j && j.status === 1 && j.product ? j.product : null;
     if (!p) return null;
     const name = str(p.product_name_de) || str(p.product_name) || str(p.product_name_fr);
     if (!name) return null;
-    const brand = str(p.brands).split(',')[0].trim();
     return {
       name: name.slice(0, 80),
-      detail: [brand, str(p.quantity)].filter(Boolean).join(', ').slice(0, 80),
-      img: httpsUrl(p.image_front_small_url) || httpsUrl(p.image_front_url),
+      detail: [brandOf(p.brands), str(p.quantity)].filter(Boolean).join(', ').slice(0, 80),
+      img: httpsUrl(p.image_front_small_url) || httpsUrl(p.image_front_url) || httpsUrl(p.image_url),
       ean: /^\d{8,14}$/.test(str(p.code)) ? str(p.code) : '',
     };
+  };
+  // Suchtreffer ordnen: Name passt zum Suchwort, dann oft gescannt; Schweizer Artikelnummern zählen vierfach
+  const rankHits = (hits, term) => {
+    const words = String(term).toLowerCase().split(/\s+/).filter(Boolean);
+    const seen = new Set();
+    return (Array.isArray(hits) ? hits : []).map((h) => {
+      const p = offProduct({ status: 1, product: h });
+      if (!p) return null;
+      const hay = `${p.name} ${p.detail}`.toLowerCase();
+      const scans = Number(h.unique_scans_n) || 0;
+      return { p, fit: words.every((w) => hay.includes(w)) ? 1 : 0, score: (scans + 3) * (/^76/.test(p.ean) ? 4 : 1) };
+    }).filter((x) => {
+      if (!x) return false;
+      const k = `${x.p.name}|${x.p.detail}`.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    }).sort((a, b) => b.fit - a.fit || b.score - a.score).slice(0, 10).map((x) => x.p);
   };
 
   // Strichcode-Inhalt lesen: einfache Nummer, GS1-Datenkette oder GS1 Digital Link
@@ -139,6 +162,23 @@
       .sort((a, b) => a.preis - b.preis || a.shop.localeCompare(b.shop, 'de'));
   };
   const joinNames = (names) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`;
+  // Gemeldete Ladenpreise (Open Prices): je Laden den neusten Eintrag behalten
+  const shortDate = (iso) => { const d = parseISO(String(iso || '').slice(0, 10)); return d ? `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${String(d.getFullYear()).slice(2)}` : ''; };
+  const shopKey = (name) => { const s = String(name).toLowerCase(); return ['migros', 'coop', 'lidl', 'aldi', 'denner'].find((k) => s.includes(k)) || ''; };
+  // «Coop Schaan», «Aldi Suisse» und ähnliche Filialnamen auf den Händler zurückführen
+  const canonShop = (name) => { const k = shopKey(name); return k ? k[0].toUpperCase() + k.slice(1) : String(name); };
+  const latestPerShop = (list) => {
+    const by = new Map();
+    for (const a of Array.isArray(list) ? list : []) {
+      if (!a || typeof a.p !== 'number' || !a.l) continue;
+      const key = canonShop(a.l), cur = by.get(key);
+      if (!cur || String(a.d) > String(cur.d)) by.set(key, { l: key, o: a.o || '', p: a.p, d: a.d, r: a.r ? 1 : 0 });
+    }
+    return Array.from(by.values()).sort((a, b) => a.p - b.p || a.l.localeCompare(b.l, 'de'));
+  };
+  const fromLive = (items) => (Array.isArray(items) ? items : [])
+    .filter((it) => it && it.type === 'PRODUCT' && typeof it.price === 'number' && it.currency === 'CHF' && it.location)
+    .map((it) => ({ l: it.location.osm_brand || it.location.osm_name || '', o: it.location.osm_address_city || '', p: it.price, d: it.date, r: it.price_is_discounted ? 1 : 0 }));
   /* LOGIC-END */
 
   const ICON = {
@@ -161,7 +201,7 @@
   let storageOk = true;
   const lsRead = (k, fallback) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v === null ? fallback : v; } catch (e) { return fallback; } };
   const lsWrite = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { storageOk = false; } };
-  const state = { items: [], shop: [], products: {}, prices: null, q: '', view: 'bestand', newId: null, openPrice: null };
+  const state = { items: [], shop: [], products: {}, prices: null, open: null, live: {}, knownLimit: 6, q: '', view: 'bestand', newId: null, openPrice: null, firstRows: true };
   const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const nowISO = () => new Date().toISOString();
   const saveItems = () => lsWrite(LS.items, state.items);
@@ -175,13 +215,44 @@
     state.shop = (Array.isArray(shop) ? shop : []).filter(ok).map((x) => Object.assign({}, x, { qty: qtyOf(x) }));
     state.products = products && typeof products === 'object' && !Array.isArray(products) ? products : {};
   }
+  async function loadJson(url) {
+    try { const res = await fetch(url, { cache: 'no-cache' }); return res.ok ? await res.json() : null; }
+    catch (e) { return null; }
+  }
   async function loadPrices() {
+    const [hand, open] = await Promise.all([loadJson('data/preise.json'), loadJson('data/open-prices-ch.json')]);
+    if (hand && Array.isArray(hand.produkte)) state.prices = hand;
+    if (open && open.produkte && typeof open.produkte === 'object') state.open = open;
+    if (state.view === 'einkauf') renderShop();
+  }
+  // Aktuelle Meldungen zu einer Artikelnummer direkt bei Open Prices nachfragen
+  async function refreshLive(ean) {
+    if (!ean || state.live[ean]) return;
+    state.live[ean] = [];
     try {
-      const res = await fetch('data/preise.json', { cache: 'no-cache' });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data && Array.isArray(data.produkte)) { state.prices = data; if (state.view === 'einkauf') renderShop(); }
-    } catch (e) { /* ohne Preisdaten weiter */ }
+      const r = await fetchJson(`https://prices.openfoodfacts.org/api/v1/prices?product_code=${encodeURIComponent(ean)}&currency=CHF&order_by=-date&size=50`, 9000);
+      if (r.ok && r.json && Array.isArray(r.json.items)) {
+        state.live[ean] = fromLive(r.json.items);
+        if (state.live[ean].length && state.view === 'einkauf') renderShop();
+      }
+    } catch (e) { delete state.live[ean]; }
+  }
+  const knownOf = (ean) => (ean && state.open && state.open.produkte && state.open.produkte[ean]) || null;
+  // Alle Preise zu einem Listeneintrag: von Hand gepflegte und gemeldete, günstigster zuerst
+  function pricesFor(s) {
+    const rows = [];
+    const entry = priceEntry(state.prices, `${s.name} ${s.detail || ''}`);
+    const shops = (state.prices && state.prices.haendler) || {};
+    if (entry) for (const o of offersOf(state.prices, entry)) rows.push({ shop: o.shop, preis: o.preis, note: o.versand, quelle: o.quelle, hand: true });
+    const ean = str(s.ean), snap = knownOf(ean);
+    for (const a of latestPerShop([].concat(snap ? snap.a : [], state.live[ean] || []))) {
+      const k = shopKey(a.l);
+      if (k && rows.some((o) => o.hand && shopKey(o.shop) === k)) continue;
+      const where = `Gemeldet in ${a.o || 'einem Laden'} am ${shortDate(a.d)}${a.r ? ', Aktionspreis' : ''}.`;
+      rows.push({ shop: a.l, preis: a.p, note: [where, k && shops[k] ? shops[k].versand : ''].filter(Boolean).join(' '), quelle: '', hand: false });
+    }
+    rows.sort((a, b) => a.preis - b.preis || a.shop.localeCompare(b.shop, 'de'));
+    return { rows, entry };
   }
 
   /* ---------- Bilder ---------- */
@@ -242,7 +313,9 @@
     const text = el('div', 'slide-text');
     text.append(el('h2', 'slide-name', o.name));
     if (o.meta) text.append(el('p', 'slide-meta', o.meta));
-    body.append(text, o.art);
+    const art = el('div', 'art');
+    art.append(o.art);
+    body.append(text, art);
     const actions = el('div', 'slide-actions');
     for (const a of o.actions) {
       const b = el('button', a.ink ? 'pill is-ink' : 'pill', a.text);
@@ -301,6 +374,16 @@
     const first = list[idx];
     requestAnimationFrame(() => requestAnimationFrame(() => activate(first)));
   }
+  // Beim Wischen bewegen sich Wort, Text und Foto unterschiedlich schnell
+  let depthRaf = 0;
+  $('deck').addEventListener('scroll', () => {
+    if (depthRaf) return;
+    depthRaf = requestAnimationFrame(() => {
+      depthRaf = 0;
+      const d = $('deck'), w = d.clientWidth || 1;
+      for (const s of d.children) s.style.setProperty('--p', ((s.offsetLeft - d.scrollLeft) / w).toFixed(3));
+    });
+  }, { passive: true });
   const stepDeck = (dir) => { const d = $('deck'); d.scrollBy({ left: dir * d.clientWidth, behavior: 'smooth' }); };
   $('prevBtn').addEventListener('click', () => stepDeck(-1));
   $('nextBtn').addEventListener('click', () => stepDeck(1));
@@ -318,9 +401,13 @@
     $('tally').textContent = items.length === 1 ? '1 Produkt' : `${items.length} Produkte`;
     const ul = $('rows');
     ul.replaceChildren();
+    ul.classList.toggle('is-first', state.firstRows && list.length > 0);
+    if (state.firstRows && list.length) { state.firstRows = false; setTimeout(() => ul.classList.remove('is-first'), 1600); }
+    let order = 0;
     for (const it of list) {
       const n = daysLeft(it.mhd);
       const li = el('li');
+      li.style.setProperty('--i', String(order++));
       const row = el('button', 'row');
       row.type = 'button';
       row.setAttribute('aria-label', `${it.name}, ${relLong(n)}. Öffnen`);
@@ -373,10 +460,9 @@
   ];
   function offersPanel(s) {
     const box = el('div', 'offers');
-    const entry = priceEntry(state.prices, `${s.name} ${s.detail || ''}`);
-    const foot = el('p', 'offers-foot');
-    if (!entry) {
-      box.append(el('p', 'results-msg', 'Für dieses Produkt sind noch keine Preise hinterlegt. Du kannst beim Händler nachsehen:'));
+    const { rows, entry } = pricesFor(s);
+    if (!rows.length) {
+      box.append(el('p', 'results-msg', 'Für dieses Produkt ist noch kein Preis bekannt. Du kannst beim Händler nachsehen:'));
       const links = el('div', 'actions');
       for (const shop of SHOPS) {
         const a = el('a', 'pill', shop[0]);
@@ -388,30 +474,39 @@
       box.append(links);
       return box;
     }
-    const offers = offersOf(state.prices, entry), qty = qtyOf(s);
-    offers.forEach((o, i) => {
-      const row = el('div', i === 0 || o.preis === offers[0].preis ? 'offer is-best' : 'offer');
+    const qty = qtyOf(s);
+    for (const o of rows) {
+      const row = el('div', o.preis === rows[0].preis ? 'offer is-best' : 'offer');
       row.append(el('span', 'offer-shop', o.shop));
       row.append(el('span', 'offer-price', qty > 1 ? `${qty} × ${o.preis.toFixed(2)} = ${money(o.preis * qty)}` : money(o.preis)));
-      if (o.versand) row.append(el('span', 'offer-ship', o.versand));
-      box.append(row);
-    });
-    for (const id of entry.fehlt || []) {
-      const shop = state.prices.haendler && state.prices.haendler[id];
-      if (!shop) continue;
-      const row = el('div', 'offer');
-      row.append(el('span', 'offer-shop', shop.name), el('span', 'offer-price', 'kein Preis'), el('span', 'offer-ship', 'Für diesen Händler habe ich keinen Preis gefunden.'));
+      if (o.note) row.append(el('span', 'offer-ship', o.note));
       box.append(row);
     }
-    const d = parseISO(state.prices.stand);
-    foot.append(document.createTextNode(`${entry.name}, ${entry.menge}. Stand ${d ? `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}` : 'unbekannt'}, ohne Gewähr. Quellen: `));
-    offers.filter((o) => o.quelle).forEach((o, i) => {
-      if (i) foot.append(document.createTextNode(', '));
-      const a = el('a', '', o.shop);
-      a.href = o.quelle; a.target = '_blank'; a.rel = 'noopener';
-      foot.append(a);
-    });
-    foot.append(document.createTextNode('.'));
+    if (entry) {
+      for (const id of entry.fehlt || []) {
+        const shop = state.prices.haendler && state.prices.haendler[id];
+        if (!shop || rows.some((o) => shopKey(o.shop) === id)) continue;
+        const row = el('div', 'offer');
+        row.append(el('span', 'offer-shop', shop.name), el('span', 'offer-price', 'kein Preis'), el('span', 'offer-ship', 'Für diesen Händler habe ich keinen Preis gefunden.'));
+        box.append(row);
+      }
+    }
+    const foot = el('p', 'offers-foot');
+    const parts = [];
+    if (rows.some((o) => o.hand)) parts.push(`Von Hand erhoben am ${shortDate(state.prices.stand)}.`);
+    if (rows.some((o) => !o.hand)) parts.push('Gemeldete Preise stammen von Open Prices und gelten für den genannten Laden und Tag.');
+    foot.append(document.createTextNode(`${parts.join(' ')} Ohne Gewähr.`));
+    const src = rows.filter((o) => o.quelle);
+    if (src.length) {
+      foot.append(document.createTextNode(' Quellen: '));
+      src.forEach((o, k) => {
+        if (k) foot.append(document.createTextNode(', '));
+        const a = el('a', '', o.shop);
+        a.href = o.quelle; a.target = '_blank'; a.rel = 'noopener';
+        foot.append(a);
+      });
+      foot.append(document.createTextNode('.'));
+    }
     box.append(foot);
     return box;
   }
@@ -444,24 +539,22 @@
       if (!s.done) {
         const tools = el('div', 'shop-tools');
         tools.append(stepperOf(() => qtyOf(s), (v) => { s.qty = v; saveShop(); refreshPrice(); }, `Stückzahl ${s.name}`, true));
-        const entry = priceEntry(state.prices, `${s.name} ${s.detail || ''}`);
-        const line = el('button', entry ? 'price-line' : 'price-line is-none');
+        const has = pricesFor(s).rows.length > 0;
+        const line = el('button', has ? 'price-line' : 'price-line is-none');
         line.type = 'button';
         const label = el('span');
         line.append(label, svg('down'));
         const isOpen = () => state.openPrice === s.id;
         let panel = null;
         const paint = () => {
-          if (entry) {
-            const offers = offersOf(state.prices, entry), best = offers[0];
-            label.textContent = best ? `ab ${money(best.preis * qtyOf(s))} bei ${joinNames(offers.filter((o) => o.preis === best.preis).map((o) => o.shop))}` : 'Noch keine Preise';
-          } else { label.textContent = 'Noch keine Preise'; }
+          const rows = pricesFor(s).rows, best = rows[0];
+          label.textContent = best ? `ab ${money(best.preis * qtyOf(s))} bei ${joinNames(Array.from(new Set(rows.filter((o) => o.preis === best.preis).map((o) => o.shop))))}` : 'Noch kein Preis';
           line.setAttribute('aria-expanded', String(isOpen()));
           if (panel) { panel.remove(); panel = null; }
           if (isOpen()) { panel = offersPanel(s); li.append(panel); }
         };
         const refreshPrice = paint;
-        line.addEventListener('click', () => { state.openPrice = isOpen() ? null : s.id; renderShop(); });
+        line.addEventListener('click', () => { state.openPrice = isOpen() ? null : s.id; if (state.openPrice) refreshLive(str(s.ean)); renderShop(); });
         tools.append(line);
         li.append(tools);
         paint();
@@ -473,7 +566,47 @@
     $('shopActions').hidden = !any;
     $('clearDoneBtn').hidden = done.length === 0;
     $('copyBtn').hidden = openItems.length === 0;
+    renderKnown();
   }
+  // Produkte mit gemeldetem Preis, neuste Meldung zuerst
+  function knownList() {
+    const all = state.open && state.open.produkte ? Object.entries(state.open.produkte) : [];
+    return all.filter((e) => e[1] && (e[1].n || e[1].b) && Array.isArray(e[1].a) && e[1].a.length)
+      .map((e) => {
+        const best = latestPerShop(e[1].a), newest = e[1].a.reduce((m, a) => String(a.d) > m ? String(a.d) : m, '');
+        return { ean: e[0], name: e[1].n || e[1].b, detail: [e[1].n ? brandOf(e[1].b) : '', e[1].q].filter(Boolean).join(', '), img: httpsUrl(e[1].i), best: best[0], newest };
+      }).filter((x) => x.best).sort((a, b) => a.newest < b.newest ? 1 : a.newest > b.newest ? -1 : a.name.localeCompare(b.name, 'de'));
+  }
+  function knownRow(x, onPick) {
+    const row = el('button', 'row');
+    row.type = 'button';
+    row.setAttribute('aria-label', `${x.name}, ${money(x.best.p)}. Auf die Liste`);
+    const pic = el('span', 'thumb');
+    pic.setAttribute('aria-hidden', 'true');
+    fillPic(pic, x);
+    const main = el('span', 'row-main');
+    main.append(el('span', 'row-name', x.name));
+    if (x.detail) main.append(el('span', 'row-meta', x.detail));
+    main.append(el('span', 'row-meta', `${x.best.l}${x.best.o ? ` ${x.best.o}` : ''}, ${shortDate(x.best.d)}`));
+    row.append(pic, main, el('span', 'tag', money(x.best.p)));
+    row.addEventListener('click', onPick);
+    return row;
+  }
+  function renderKnown() {
+    const list = knownList();
+    $('known').hidden = list.length === 0;
+    if (!list.length) return;
+    $('knownTally').textContent = `${list.length} Produkte`;
+    const ul = $('knownRows');
+    ul.replaceChildren();
+    for (const x of list.slice(0, state.knownLimit)) {
+      const li = el('li');
+      li.append(knownRow(x, () => { addToShop(x); render(); }));
+      ul.append(li);
+    }
+    $('knownMore').hidden = state.knownLimit >= list.length;
+  }
+  $('knownMore').addEventListener('click', () => { state.knownLimit += 20; renderKnown(); });
   function addToShop(p, quiet) {
     const name = String(p.name || '').trim().slice(0, 80);
     if (!name) return null;
@@ -500,27 +633,12 @@
   }
   const OFF_FIELDS = 'code,product_name,product_name_de,product_name_fr,brands,quantity,image_front_small_url,image_front_url';
   async function findProducts(term) {
-    const q = `search_terms=${encodeURIComponent(term)}&search_simple=1&action=process&json=1&page_size=12&fields=${OFF_FIELDS}`;
-    const urls = [
-      `https://ch.openfoodfacts.org/cgi/search.pl?${q}`,
-      `https://world.openfoodfacts.org/cgi/search.pl?${q}&tagtype_0=countries&tag_contains_0=contains&tag_0=switzerland`,
-    ];
-    for (const url of urls) {
-      try {
-        const r = await fetchJson(url, 12000);
-        if (r.ok && r.json && Array.isArray(r.json.products)) {
-          const seen = new Set();
-          return r.json.products.map((p) => offProduct({ status: 1, product: p })).filter((p) => {
-            if (!p) return false;
-            const k = `${p.name}|${p.detail}`.toLowerCase();
-            if (seen.has(k)) return false;
-            seen.add(k);
-            return true;
-          }).slice(0, 8);
-        }
-      } catch (e) { /* nächste Adresse versuchen */ }
-    }
-    return null;
+    // Zwei Abfragen: die am besten passenden und die am häufigsten gescannten Treffer
+    const base = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(term)}&langs=de,fr,en&page_size=40&fields=${OFF_FIELDS},unique_scans_n`;
+    const ask = async (url) => { try { const r = await fetchJson(url, 12000); return r.ok && r.json && Array.isArray(r.json.hits) ? r.json.hits : null; } catch (e) { return null; } };
+    const [fit, popular] = await Promise.all([ask(base), ask(`${base}&sort_by=-unique_scans_n`)]);
+    if (fit === null && popular === null) return null;
+    return rankHits([].concat(popular || [], fit || []), term);
   }
   let findRun = 0;
   $('findForm').addEventListener('submit', async (e) => {
@@ -544,10 +662,15 @@
     const msg = el('p', 'results-msg', 'Suche läuft …');
     msg.setAttribute('role', 'status');
     box.append(own, msg);
-    const found = await findProducts(term);
+    const words = term.toLowerCase().split(/\s+/).filter(Boolean);
+    const priced = knownList().filter((x) => words.every((w) => `${x.name} ${x.detail}`.toLowerCase().includes(w))).slice(0, 5);
+    for (const x of priced) box.insertBefore(knownRow(x, () => { addToShop(x); $('findInput').value = ''; box.hidden = true; render(); }), msg);
+    const got = await findProducts(term);
     if (run !== findRun) return;
-    if (found === null) { msg.textContent = 'Die Produktdatenbank antwortet gerade nicht. Du kannst den Artikel trotzdem so hinzufügen.'; return; }
-    if (!found.length) { msg.textContent = 'Kein passendes Produkt gefunden.'; return; }
+    const have = new Set(priced.map((x) => x.ean));
+    const found = (got || []).filter((p) => !have.has(p.ean));
+    if (got === null && !priced.length) { msg.textContent = 'Die Produktdatenbank antwortet gerade nicht. Du kannst den Artikel trotzdem so hinzufügen.'; return; }
+    if (!found.length && !priced.length) { msg.textContent = 'Kein passendes Produkt gefunden.'; return; }
     msg.remove();
     for (const p of found) {
       const row = el('button', 'row');

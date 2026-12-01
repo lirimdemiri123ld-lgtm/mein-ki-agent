@@ -10,7 +10,7 @@
 <link rel="icon" href="img/app-192.png">
 <link rel="apple-touch-icon" href="img/app-192.png">
 <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 <div class="app">
@@ -59,6 +59,15 @@
         <button type="button" class="pill" id="copyBtn">Liste kopieren</button>
         <button type="button" class="link" id="clearDoneBtn">Erledigte entfernen</button>
       </div>
+      <section class="shelf" id="known" aria-labelledby="knownTitle" hidden>
+        <div class="shelf-head">
+          <h2 id="knownTitle">Mit Preis</h2>
+          <span class="tally" id="knownTally"></span>
+        </div>
+        <p class="hint">Preise, die Leute in Schweizer Läden fotografiert und gemeldet haben. Tippe ein Produkt an, um es auf die Liste zu setzen.</p>
+        <ul class="rows" id="knownRows"></ul>
+        <div class="actions"><button type="button" class="pill" id="knownMore">Mehr zeigen</button></div>
+      </section>
     </section>
 
     <p class="credit">Produktdaten und Fotos: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL, CC BY-SA). Deine Einträge bleiben auf diesem Gerät.</p>
@@ -199,6 +208,6 @@
   </div>
 </dialog>
 
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

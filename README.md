@@ -16,6 +16,8 @@ Die App läuft ganz im Browser. Alle Einträge bleiben auf dem Gerät (localStor
 | `styles.css` | Gestaltung und Animationen |
 | `app.js` | Logik: Scanner, Produktsuche, Bestand, Einkauf, Preise |
 | `data/preise.json` | Von Hand gepflegte Preise je Händler, mit Quelle und Stand |
+| `data/open-prices-ch.json` | Abzug aller in CHF gemeldeten Ladenpreise von Open Prices, pro Artikelnummer |
+| `tools/preise.mjs` | Skript, das diesen Abzug erstellt (läuft als GitHub-Job im Zweig `diag`) |
 | `vendor/zxing.min.js` | Strichcode-Leser für Browser ohne eingebauten Scanner (ZXing, MIT-Lizenz) |
 | `fonts/` | Fraunces und Figtree (SIL Open Font License) |
 
@@ -27,4 +29,5 @@ Versandangaben stehen einmal pro Händler unter `haendler`. Das Feld `stand` nen
 ## Daten
 
 Produktdaten und Fotos stammen von [Open Food Facts](https://world.openfoodfacts.org) (ODbL, Fotos CC BY-SA).
+Die Produktsuche läuft über `search.openfoodfacts.org`, gemeldete Ladenpreise kommen von [Open Prices](https://prices.openfoodfacts.org) (ODbL).
 2D-Codes nach GS1 (DataMatrix, QR mit Digital Link) werden gelesen; steht ein Ablaufdatum im Code, wird es übernommen.
