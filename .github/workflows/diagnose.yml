@@ -9,24 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Regeln der Händler-Seiten lesen (nur robots.txt)
+      - name: Aufbau der Produktseiten ansehen
         run: |
           rm -rf out && mkdir -p out
-          UA="KuehlschrankApp/0.1 (Prototyp; github.com/lirimdemiri123ld-lgtm/mein-ki-agent)"
-          robots() {
-            name="$1"; url="$2"
-            curl -sS -L -m 40 -A "$UA" -o "out/$name.robots.txt" -w "%{http_code} %{url_effective} %{size_download}B\n" "$url" > "out/$name.status" 2>&1 || true
-            head -c 60000 "out/$name.robots.txt" > "out/$name.tmp" 2>/dev/null && mv "out/$name.tmp" "out/$name.robots.txt" || true
-            sleep 3
-          }
-          robots migros https://www.migros.ch/robots.txt
-          robots coop https://www.coop.ch/robots.txt
-          robots lidl https://www.lidl.ch/robots.txt
-          robots lidl_sortiment https://sortiment.lidl.ch/robots.txt
-          robots aldi https://www.aldi-suisse.ch/robots.txt
-          robots aldi_now https://www.aldi-now.ch/robots.txt
-          robots denner https://www.denner.ch/robots.txt
-          for f in out/*.status; do echo "== $f"; cat "$f"; done
+          node tools/sonde.mjs
       - name: Ergebnis speichern
         run: |
           git config user.name "github-actions[bot]"
