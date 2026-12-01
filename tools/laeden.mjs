@@ -39,7 +39,7 @@ for (const e of elements) {
   const kette = treffer ? treffer[1] : '';
   const raus = (grund) => { weg[grund] = (weg[grund] || 0) + 1; };
   if (!kette && KEIN_EINKAUF.test(beides)) { raus('kein Einkaufsladen'); continue; }
-  if (kette === 'TopShop' || (kette && /tankstelle/i.test(name))) { raus('Tankstellenshop'); continue; }
+  if (kette === 'TopShop' || kette === 'Spar Express' || (kette && /tankstelle|rastst(ä|ae)tte/i.test(name))) { raus('Tankstellenshop'); continue; }
   if ((t.shop === 'country_store' || t.shop === 'agrarian') && kette !== 'Landi') { raus('Agrarhandel'); continue; }
   if (t.shop === 'convenience' && !kette && !/laden|lädeli|laedeli|märt|markt|market|épicerie|epicerie|alimentari|negozio|bottega|butia|lebensmittel|konsum|supermar|primo|vis.?à.?vis|bio/i.test(beides)) { raus('kleiner Laden ohne erkennbares Lebensmittel-Sortiment'); continue; }
   const id = `${(kette || name).toLowerCase()}|${Math.round(lat * 2000)}|${Math.round(lon * 2000)}`;
@@ -47,6 +47,18 @@ for (const e of elements) {
   seen.add(id);
   rows.push([Math.round(lat * 1e5) / 1e5, Math.round(lon * 1e5) / 1e5, name || kette, kette, [s(t['addr:street']), s(t['addr:housenumber'])].filter(Boolean).join(' '), s(t['addr:city'])]);
 }
+// Gemeldete Schliessungen und doppelt eingetragene Filialen (gleiche Kette, keine 150 m auseinander) entfernen
+const meter = (a, b) => Math.hypot((a[0] - b[0]) * 111000, (a[1] - b[1]) * 111000 * Math.cos(a[0] * Math.PI / 180));
+let zu = [];
+try { zu = JSON.parse(fs.readFileSync(new URL('./laeden-korrektur.json', import.meta.url), 'utf8')).geschlossen || []; } catch (e) { console.log('Keine Korrekturliste gefunden.'); }
+const fertig = [];
+for (const r of rows) {
+  if (zu.some((z) => z.kette === r[3] && meter([z.lat, z.lon], r) < 150)) { weg['gemeldet geschlossen'] = (weg['gemeldet geschlossen'] || 0) + 1; continue; }
+  const doppelt = r[3] && fertig.findIndex((f) => f[3] === r[3] && Math.abs(f[0] - r[0]) < 0.002 && meter(f, r) < 150);
+  if (typeof doppelt === 'number' && doppelt >= 0) { weg.doppelt = (weg.doppelt || 0) + 1; if (!fertig[doppelt][4] && r[4]) fertig[doppelt] = r; continue; }
+  fertig.push(r);
+}
+rows.length = 0; rows.push(...fertig);
 console.log('Aussortiert:', JSON.stringify(weg));
 if (rows.length < 3000) { console.error(`Nur ${rows.length} Läden: das ist zu wenig für die ganze Schweiz. Die alte Liste bleibt stehen.`); process.exit(1); }
 rows.sort((a, b) => a[0] - b[0] || a[1] - b[1]);

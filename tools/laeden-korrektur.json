@@ -1,0 +1,6 @@
+{
+  "hinweis": "Läden, die es laut Meldung nicht mehr gibt, obwohl OpenStreetMap sie noch führt. Entfernt wird ein Laden derselben Kette im Umkreis von 150 m.",
+  "geschlossen": [
+    { "kette": "Coop", "lat": 47.52775, "lon": 7.69025, "ort": "Grüssen-Center, Grüssenweg 10, Pratteln", "gemeldet": "2026-12-01" }
+  ]
+}
