@@ -2,27 +2,27 @@
  "server": [],
  "app": {
   "sichtbar": true,
-  "ms": 4111,
+  "ms": 4119,
   "meldung": "12 Läden in deiner Nähe, der nächste zuerst. Entfernung in Luftlinie.",
   "liste": [
-   "1. Migros50 mBurggartenstrasse 21, PrattelnRoute",
-   "2. Denner160 mSchlossstrasse 1, PrattelnRoute",
-   "3. Coop200 mRoute",
-   "4. Coop Pronto310 mRoute",
-   "5. CC Prodega620 mRoute",
-   "6. Migros Partner780 mRoute",
-   "7. Coop800 mGrüssenweg 10, PrattelnRoute",
-   "8. Spar Express860 mGötzisbodenweg 22, PrattelnRoute",
-   "9. Spar Express890 mRoute",
-   "10. Coop Pronto900 mHardstrasse 49, PrattelnRoute",
-   "11. Migrolino1,0 kmKrummeneichstrasse 39, PrattelnRoute",
-   "12. Lidl1,0 kmMuttenzerstrasse 94, PrattelnRoute"
+   "Migros50 mBurggartenstrasse 21, PrattelnRoute",
+   "Denner160 mSchlossstrasse 1, PrattelnRoute",
+   "Coop200 mRoute",
+   "Coop Pronto310 mRoute",
+   "Migros Partner780 mRoute",
+   "Coop800 mGrüssenweg 10, PrattelnRoute",
+   "Spar Express860 mGötzisbodenweg 22, PrattelnRoute",
+   "Spar Express890 mRoute",
+   "Coop Pronto900 mHardstrasse 49, PrattelnRoute",
+   "Migrolino1,0 kmKrummeneichstrasse 39, PrattelnRoute",
+   "Lidl1,0 kmMuttenzerstrasse 94, PrattelnRoute",
+   "Spar1,9 kmLängistrasse 14, PrattelnRoute"
   ],
   "karte": {
    "hidden": false,
    "h": 260,
    "kacheln": 4,
-   "pins": 13
+   "pins": 1
   },
   "netz": [
    {
@@ -46,16 +46,17 @@
     "s": 200
    },
    {
-    "u": "https://tile.openstreetmap.org/13/4270/2864.png",
+    "u": "https://tile.openstreetmap.org/13/4271/2864.png",
     "s": 200
    },
    {
-    "u": "https://tile.openstreetmap.org/13/4271/2864.png",
+    "u": "https://tile.openstreetmap.org/13/4270/2864.png",
     "s": 200
    }
   ],
   "fehler": [
-   "Failed to load resource: the server responded with a status of 404 ()"
+   "Failed to load resource: the server responded with a status of 404 ()",
+   "Failed to load resource: the server responded with a status of 503 ()"
   ]
  }
 }
