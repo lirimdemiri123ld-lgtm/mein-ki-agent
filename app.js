@@ -383,7 +383,16 @@
   const betterPics = new Map();
   function findBetterPics() {
     betterPics.clear();
-    for (const it of state.items) { const pic = officialPic(state.cats, it.name, it.detail); if (pic) betterPics.set(it.id, pic.img); }
+    for (const it of state.items) {
+      const pic = officialPic(state.cats, it.name, it.detail);
+      if (pic) { betterPics.set(it.id, pic.img); continue; }
+      if (httpsUrl(it.img)) continue;
+      // Kein eigenes Bild (von Hand erfasst): das passendste Produkt mit Bild, Marke muss stimmen, wenn eine genannt ist
+      const parts = String(it.detail || '').split(',').map((x) => x.trim()).filter(Boolean);
+      const brand = parts.length && !sizeKey(parts[0]) ? parts[0] : '';
+      const hit = catOffers(state.cats, it.name, sizeKey(it.detail) || sizeKey(it.name), brand).find((o) => o.x.img && o.brandOk);
+      if (hit) betterPics.set(it.id, hit.x.img);
+    }
   }
   async function loadJson(url) {
     try { const res = await fetch(url, { cache: 'no-cache' }); return res.ok ? await res.json() : null; }
@@ -422,6 +431,8 @@
   }
   const knownOf = (ean) => (ean && state.open && state.open.produkte && state.open.produkte[ean]) || null;
   // Alle Preise zu einem Listeneintrag: von Hand gepflegte und gemeldete, günstigster zuerst
+  // Hat ein Listeneintrag kein eigenes Bild, zeigt er das des passendsten Produkts
+  const picFromOffers = (s) => { const r = pricesFor(s).rows; const hit = r.find((o) => o.img && !o.other) || r.find((o) => o.img); return hit ? hit.img : ''; };
   let priceMemo = new Map();
   let reportedMemo = null;
   // Gemeldete Preise der letzten 18 Monate für Händler ohne eigenes Sortiment in der App
@@ -443,7 +454,7 @@
     const exact = own ? own.list.find((x) => x.url === s.kat.u) : null;
     const from = (c, x) => (c.reported ? `Gemeldet in ${x.ort || 'einem Laden'} am ${shortDate(x.date)}.`
       : c.aktion ? `Aktion diese Woche${x.statt ? `, statt ${money(x.statt)}` : ''}. Stand ${shortDate(c.stand)}.` : `Sortiment vom ${shortDate(c.stand)}.`);
-    if (exact) rows.push({ shop: own.name, preis: exact.preis, note: [from(own, exact), ship(shopKey(own.name))].filter(Boolean).join(' '), quelle: exact.url, src: 'kat' });
+    if (exact) rows.push({ shop: own.name, preis: exact.preis, img: exact.img, note: [from(own, exact), ship(shopKey(own.name))].filter(Boolean).join(' '), quelle: exact.url, src: 'kat' });
     // 2. Für genau diese Artikelnummer im Laden gemeldete Preise
     const ean = str(s.ean), snap = knownOf(ean);
     for (const a of latestPerShop([].concat(snap ? snap.a : [], state.live[ean] || []))) {
@@ -462,7 +473,7 @@
       if (has(shopKey(o.c.name))) continue;
       const what = [o.x.title, catLabel(o.x)].filter(Boolean).join(', ');
       const label = !o.brandOk ? 'Andere Marke' : !o.same ? 'Andere Packung' : 'Passendstes Produkt';
-      rows.push({ shop: o.c.name, preis: o.x.preis, other: !o.same || !o.brandOk, note: [`${label}: ${what}. ${from(o.c, o.x)}`, ship(shopKey(o.c.name))].filter(Boolean).join(' '), quelle: o.x.url, src: o.c.reported ? 'gemeldet' : 'kat' });
+      rows.push({ shop: o.c.name, preis: o.x.preis, img: o.x.img, other: !o.same || !o.brandOk, note: [`${label}: ${what}. ${from(o.c, o.x)}`, ship(shopKey(o.c.name))].filter(Boolean).join(' '), quelle: o.x.url, src: o.c.reported ? 'gemeldet' : 'kat' });
     }
     rows.sort((a, b) => (a.other ? 1 : 0) - (b.other ? 1 : 0) || a.preis - b.preis || a.shop.localeCompare(b.shop, 'de'));
     const out = { rows, entry };
@@ -928,7 +939,7 @@
       cb.addEventListener('change', () => { s.done = cb.checked; saveShop(); render(); });
       const thumb = el('span', 'thumb');
       thumb.setAttribute('aria-hidden', 'true');
-      fillPic(thumb, s);
+      fillPic(thumb, s.img ? s : { name: s.name, img: picFromOffers(s) });
       const text = el('div', 'row-main');
       text.append(el('span', 'shop-name', s.name));
       if (s.detail) text.append(el('span', 'row-meta', s.detail));
