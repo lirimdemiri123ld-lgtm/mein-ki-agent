@@ -76,9 +76,11 @@ const SHOPS = {
       if (!p) return null;
       const crumbs = crumbsOf(html);
       const price = num(offerOf(p).price);
-      // Die Menge steht im sichtbaren Text direkt vor dem Preis: «Blattspinat 750 g (CHF 3.99/1 kg) CHF 2.99 inkl. MwSt.»
-      const text = textOf(html), at = price ? text.indexOf(`CHF ${price.toFixed(2)} inkl. MwSt.`) : -1;
-      const before = at >= 0 ? text.slice(Math.max(0, at - 140), at).replace(/\(CHF[^)]*\)/g, '').trim() : '';
+      // Die Menge steht im sichtbaren Text vor dem Preis: «Blattspinat 750 g (CHF 3.99/1 kg) CHF 2.99 inkl. MwSt.»
+      // Zwischen Preis und «inkl. MwSt.» kann eine Fussnote oder ein alter Preis stehen: «CHF 5.39 ² CHF 8.99 inkl. MwSt.»
+      const text = textOf(html), from = Math.max(0, text.indexOf('Startseite'));
+      const at = price ? text.indexOf(`CHF ${price.toFixed(2)}`, from) : -1;
+      const before = at >= 0 ? text.slice(Math.max(0, at - 140), at).replace(/\(CHF[^)]*\)/g, '').replace(/\([^)]*$/, '').trim() : '';
       const brand = decode(p.brand && p.brand.name);
       return { n: decode(p.name), b: brand === 'ALDI' ? '' : brand, p: price, i: imageOf(p), k: crumbs.length > 3 ? crumbs[2] : '', m: (before.match(SIZE) || [])[1] || '' };
     },
@@ -134,7 +136,7 @@ const SHOPS = {
     },
   },
   landi: {
-    name: 'Landi', host: 'https://www.landi.ch', minFresh: 40,
+    name: 'Landi', host: 'https://www.landi.ch', minFresh: 300,
     urls: async () => {
       const all = (await sitemap('https://www.landi.ch/de/sitemap.xml')).filter((u) => /\/shop\/[^/]+_\d+\/[^/]+_\d+$/.test(u));
       return all.filter((u) => LANDI_FOOD.test(u.split('/')[4]));
@@ -148,7 +150,7 @@ const SHOPS = {
     },
   },
   denner: {
-    name: 'Denner', host: 'https://www.denner.ch', minFresh: 10, aktion: true,
+    name: 'Denner', host: 'https://www.denner.ch', minFresh: 30, aktion: true,
     // Denner zeigt online nur die Wochenaktionen: Übersichtsseiten lesen, dann jede Produktseite
     urls: async () => {
       const seen = new Set(), out = [];
@@ -212,7 +214,8 @@ const commonPrefix = (list) => { if (!list.length) return ''; let p = list[0]; f
 
 mkdirSync(OUT, { recursive: true });
 const allowed = await robotsCheck();
-let urls = await shop.urls();
+const ONLY = opt('only', '');
+let urls = ONLY ? ONLY.split(',') : await shop.urls();
 const total = urls.length;
 const blocked = urls.filter((u) => !allowed(u)).length;
 urls = urls.filter(allowed);

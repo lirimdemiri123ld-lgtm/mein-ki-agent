@@ -186,6 +186,8 @@
   // Vergleichstext: klein, ohne Akzente, nur Buchstaben und Ziffern
   const plain = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim();
   const wordsOf = (v) => plain(v).split(' ').filter(Boolean);
+  // Wörter, die vor der eigentlichen Art des Produkts stehen dürfen: «Bio Butter», «Die Butter»
+  const LEAD_WORDS = ['bio', 'die', 'der', 'das', 'le', 'la', 'les', 'il', 'schweizer', 'frische', 'frischer', 'frisches', 'feine', 'feiner', 'feines', 'premium', 'original'];
   // Sortiment eines Händlers für die Suche vorbereiten
   const prepCat = (id, data) => {
     if (!data || !Array.isArray(data.produkte)) return null;
@@ -193,12 +195,21 @@
     const list = [];
     for (const x of data.produkte) {
       if (!x || !str(x.n) || typeof x.p !== 'number' || !(x.p > 0)) continue;
-      const img = str(x.i), nw = wordsOf(x.n);
+      const img = str(x.i), nw = wordsOf(x.n), sk = sizeKey(str(x.m)) || sizeKey(str(x.n));
+      // Aldi führt Markenartikel als «Regular» mit Marke «RED BULL»: für die Anzeige die Marke voranstellen
+      const lead = str(x.b) && nw.length <= 2 && !plain(x.n).includes(plain(x.b));
+      const total = sk.match(/^(?:(\d+)x)?([\d.]+)(?:g|ml)$/);
+      // Wörter des Namens vor dem ersten Komma, ohne Zahlen und Mengen; Bindestrich-Wörter bleiben ein Wort
+      const toks = str(x.n).split(',')[0].split(/\s+/).map((t) => plain(t).replace(/ /g, '')).filter((t) => t && !/^\d/.test(t));
+      const kindTok = toks.find((t) => !LEAD_WORDS.includes(t)) || '';
       list.push({
+        title: lead ? `${brandOf(str(x.b).toLowerCase())} ${str(x.n)}` : str(x.n),
+        per: total ? x.p / ((total[1] ? parseInt(total[1], 10) : 1) * parseFloat(total[2])) : Infinity,
         name: str(x.n), brand: str(x.b), size: str(x.m), cat: str(x.k), preis: x.p, statt: typeof x.s === 'number' && x.s > x.p ? x.s : 0,
         img: httpsUrl(/^https:/.test(img) ? img : img ? ip + img : ''), url: httpsUrl(up + str(x.u)),
-        nw, bw: wordsOf(x.b), head: wordsOf(str(x.n).split(',')[0]).pop() || '',
-        sk: sizeKey(str(x.m)) || sizeKey(str(x.n)),
+        nw, bw: wordsOf(x.b), head: wordsOf(str(x.n).split(',')[0]).filter((w) => !/^\d/.test(w)).pop() || '',
+        t1: kindTok,
+        sk,
       });
     }
     return { id, name: str(data.haendler) || id, stand: str(data.stand), aktion: data.aktion === true, list };
@@ -234,17 +245,22 @@
   const catOffers = (cats, name, size) => {
     const words = wordsOf(name).filter((w) => !/^\d/.test(w));
     if (!words.length) return [];
+    // Ein einzelnes Suchwort muss die Art des Produkts sein, nicht eine Sorte: «Milch» passt zu «Vollmilch 3,5%»,
+    // aber nicht zu «Lindor Milch» oder «Flüssigseife Milch+Honig».
+    const one = words.length === 1 ? words[0] : '';
+    const kind = (x) => !one || x.t1 === one || x.t1.endsWith(one) || x.bw.includes(one);
     const multi = (k) => (/^\d+x/.test(k) ? 1 : 0);
-    const rank = (a, b) => (size ? (b.x.sk === size) - (a.x.sk === size) : 0) || (size && multi(size) ? 0 : multi(a.x.sk) - multi(b.x.sk)) || byFit(a, b);
+    const rank = (a, b) => (size ? (b.x.sk === size) - (a.x.sk === size) : 0) || (size && multi(size) ? 0 : multi(a.x.sk) - multi(b.x.sk)) || b.f - a.f
+      || (a.x.per === b.x.per ? 0 : a.x.per < b.x.per ? -1 : 1) || byFit(a, b);
     const out = [];
     for (const c of cats) {
       let best = null;
-      for (const x of c.list) { const f = fitScore(words, x); if (f >= 4) { const cand = { x, c, f }; if (!best || rank(cand, best) < 0) best = cand; } }
+      for (const x of c.list) { if (!kind(x)) continue; const f = fitScore(words, x); if (f >= 4) { const cand = { x, c, f }; if (!best || rank(cand, best) < 0) best = cand; } }
       if (best) out.push(Object.assign(best, { same: !size || best.x.sk === size }));
     }
     return out;
   };
-  const catLabel = (x) => [x.brand && !plain(x.name).includes(plain(x.brand)) ? brandOf(x.brand.toLowerCase()) : '', x.size].filter(Boolean).join(', ');
+  const catLabel = (x) => [x.brand && !plain(x.title).includes(plain(x.brand)) ? brandOf(x.brand.toLowerCase()) : '', x.size].filter(Boolean).join(', ');
   // Mengenangabe vergleichbar machen, immer in g oder ml: «1,5 L» wird «1500ml», «6 x 50 cl» wird «6x500ml»
   const sizeKey = (v) => {
     const m = String(v || '').toLowerCase().replace(/,/g, '.').replace(/×/g, 'x').match(/(?:(\d+)\s?x\s?)?(\d+(?:\.\d+)?)\s?(kg|g|l|dl|cl|ml)(?![a-z])/);
@@ -390,7 +406,7 @@
     const size = sizeKey(s.detail) || sizeKey(s.name);
     for (const o of catOffers(state.cats, s.name, size)) {
       if (has(shopKey(o.c.name))) continue;
-      const what = [o.x.name, catLabel(o.x)].filter(Boolean).join(', ');
+      const what = [o.x.title, catLabel(o.x)].filter(Boolean).join(', ');
       rows.push({ shop: o.c.name, preis: o.x.preis, other: !o.same, note: [`${o.same ? 'Passendstes Produkt' : 'Andere Packung'}: ${what}. ${from(o.c, o.x)}`, ship(shopKey(o.c.name))].filter(Boolean).join(' '), quelle: o.x.url, src: 'kat' });
     }
     // 2. Von Hand erhobene Preise
@@ -812,7 +828,7 @@
     return row;
   }
   // Ein Sortimentsprodukt in der Form, die Zeilen und Einkaufsliste erwarten
-  const catItem = (c, x) => ({ name: x.name, detail: catLabel(x), img: x.img, kat: { h: c.id, u: x.url }, line: [c.name, c.aktion ? (x.statt ? `Aktion, statt ${money(x.statt)}` : 'Aktion') : x.cat].filter(Boolean).join(', '), best: { l: c.name, o: '', d: c.stand, p: x.preis } });
+  const catItem = (c, x) => ({ name: x.title, detail: catLabel(x), img: x.img, kat: { h: c.id, u: x.url }, line: [c.name, c.aktion ? (x.statt ? `Aktion, statt ${money(x.statt)}` : 'Aktion') : x.cat].filter(Boolean).join(', '), best: { l: c.name, o: '', d: c.stand, p: x.preis } });
   const count = (n) => n.toLocaleString('de-CH');
   function renderKnown() {
     const reported = knownList();
