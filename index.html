@@ -11,7 +11,7 @@
 <link rel="icon" href="img/app-192.png">
 <link rel="apple-touch-icon" href="img/app-192.png">
 <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=15">
+<link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
 <div class="app">
@@ -85,7 +85,7 @@
         </div>
         <div id="whereOnline"></div>
         <div id="whereNear" hidden>
-          <p class="hint" id="nearMsg">Mit deinem Standort zeige ich die Läden in deiner Nähe auf einer Karte. Der Standort wird nicht gespeichert; er geht gerundet an den Kartendienst OpenStreetMap, um die Läden zu finden.</p>
+          <p class="hint" id="nearMsg">Mit deinem Standort zeige ich die Läden in deiner Nähe auf einer Karte. Der Standort wird nicht gespeichert und bleibt auf deinem Gerät; nur der Kartenausschnitt wird bei OpenStreetMap geladen.</p>
           <div class="actions"><button type="button" class="pill is-ink" id="nearBtn">Standort freigeben</button></div>
           <div class="map" id="nearMap" hidden></div>
           <div id="nearList"></div>
@@ -248,6 +248,6 @@
   </div>
 </dialog>
 
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

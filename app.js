@@ -946,7 +946,7 @@
   function paintNear() {
     const list = $('nearList');
     list.replaceChildren();
-    if (!nearShops.length) { $('nearMsg').textContent = 'In 8 km Umkreis habe ich keinen Lebensmittelladen gefunden.'; return; }
+    if (!nearShops.length) { $('nearMsg').textContent = 'In 20 km Umkreis kenne ich keinen Lebensmittelladen. Die Liste deckt die Schweiz ab.'; return; }
     $('nearMsg').textContent = `${nearShops.length} Läden in deiner Nähe, der nächste zuerst. Entfernung in Luftlinie.`;
     nearShops.forEach((x, i) => {
       const row = el('div', 'offer');
@@ -976,6 +976,7 @@
       nearMap.fitBounds(pts, { padding: [28, 28], maxZoom: 16 });
     } catch (e) { host.hidden = true; }
   }
+  let shopFile = null;
   async function findNear() {
     const msg = $('nearMsg'), btn = $('nearBtn');
     if (!navigator.geolocation) { msg.textContent = 'Dieser Browser gibt keinen Standort her.'; return; }
@@ -987,16 +988,22 @@
     // Auf rund 100 Meter gerundet: genau genug für Läden, ungenauer als deine Adresse
     nearMe = { lat: Math.round(pos.coords.latitude * 1000) / 1000, lon: Math.round(pos.coords.longitude * 1000) / 1000 };
     msg.textContent = 'Ich suche Läden in der Nähe …';
+    // Die Ladenliste der Schweiz liegt bei der App: gesucht wird auf dem Gerät, der Standort geht dafür nirgends hin
     let found = null;
-    for (const radius of [3000, 8000]) {
-      const q = `[out:json][timeout:20];nwr["shop"~"^(supermarket|convenience|country_store|agrarian)$"](around:${radius},${nearMe.lat},${nearMe.lon});out center tags 150;`;
-      try {
-        const r = await fetchJson(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`, 25000);
-        if (r.ok && r.json) { found = shopsNear(r.json.elements, nearMe, 12); if (found.length >= 3) break; }
-      } catch (e) { /* nächster Versuch */ }
-    }
+    try {
+      if (!shopFile) { const r = await fetchJson('data/laeden-ch.json', 25000); if (r.ok && r.json && Array.isArray(r.json.laeden)) shopFile = r.json.laeden; }
+      if (shopFile) {
+        for (const km of [3, 8, 20]) {
+          const dLat = km / 111, dLon = km / (111 * Math.cos(nearMe.lat * Math.PI / 180));
+          const box = shopFile.filter((x) => Math.abs(x[0] - nearMe.lat) <= dLat && Math.abs(x[1] - nearMe.lon) <= dLon)
+            .map((x) => ({ lat: x[0], lon: x[1], tags: { name: x[2], brand: x[3], 'addr:street': x[4], 'addr:city': x[5] } }));
+          found = shopsNear(box, nearMe, 12).filter((x) => x.d <= km * 1000);
+          if (found.length >= 3) break;
+        }
+      }
+    } catch (e) { /* unten gemeldet */ }
     btn.disabled = false;
-    if (!found) { msg.textContent = 'Der Kartendienst antwortet gerade nicht. Versuch es in einer Minute noch einmal.'; return; }
+    if (!found) { msg.textContent = 'Die Ladenliste liess sich nicht laden. Prüf die Verbindung und versuch es noch einmal.'; return; }
     nearShops = found;
     btn.textContent = 'Standort neu abfragen';
     paintNear();
