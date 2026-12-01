@@ -9,11 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Laden die Produktbilder in der App wirklich
+      - name: Open Food Facts nach Bildern fragen, einzeln und im Paket
         run: |
           rm -rf out && mkdir -p out
-          npm install --no-save --no-audit --no-fund puppeteer-core@23 >/dev/null 2>&1
-          CHROME_BIN=$(which google-chrome || which chromium-browser || which chromium) node tools/bildtest.mjs
+          node tools/sonde5.mjs
       - name: Ergebnis speichern
         run: |
           git config user.name "github-actions[bot]"
