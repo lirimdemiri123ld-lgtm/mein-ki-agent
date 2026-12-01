@@ -1,0 +1,71 @@
+# Lädt einmal pro Woche die Preisdaten der Kühlschrank-App neu und legt sie im Zweig gh-pages ab.
+# Die Skripte liegen im Zweig gh-pages unter tools/. Dieser Zweig enthält nur diese Datei,
+# weil GitHub geplante Jobs nur vom Standardzweig aus startet.
+name: Preise aktualisieren
+on:
+  schedule:
+    - cron: '23 2 * * 1'   # montags 02:23 UTC
+  workflow_dispatch:
+  push:
+    branches: ['claude/reddit-purchase-agent-wlgrtf']
+    paths: ['.github/workflows/preise-woche.yml']
+permissions:
+  contents: write
+concurrency:
+  group: preise-woche
+  cancel-in-progress: false
+jobs:
+  laden:
+    name: ${{ matrix.quelle }} laden
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        quelle: [open-prices, aldi, lidl]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+      - name: Daten laden
+        run: |
+          mkdir -p neu
+          if [ "${{ matrix.quelle }}" = "open-prices" ]; then
+            node tools/preise.mjs --out neu
+          else
+            node tools/katalog.mjs "${{ matrix.quelle }}" --out neu
+          fi
+          ls -la neu
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daten-${{ matrix.quelle }}
+          path: neu/*.json
+          if-no-files-found: error
+          retention-days: 7
+  speichern:
+    name: Auf die Seite stellen
+    needs: laden
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: daten-*
+          path: neu
+          merge-multiple: true
+      - name: Speichern
+        run: |
+          if ! ls neu/*.json >/dev/null 2>&1; then echo "Keine neuen Daten. Die alten bleiben stehen."; exit 0; fi
+          cp neu/*.json data/
+          rm -rf neu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then echo "Nichts geändert."; exit 0; fi
+          git commit -m "Preise aktualisiert ($(date -u +%F))"
+          git pull --rebase origin gh-pages
+          git push origin HEAD:gh-pages
