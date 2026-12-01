@@ -33,7 +33,7 @@ const ldBlocks = (html) => {
 const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) && n > 0 && n < 10000 ? Math.round(n * 100) / 100 : null; };
 const textOf = (html) => decode(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<svg[\s\S]*?<\/svg>/gi, ' ').replace(/<[^>]+>/g, ' '));
 // Mengenangabe wie «500 g», «6 x 1.5 l», «10 Stück»
-const SIZE = /(\d+\s?[x×]\s?)?\d+(?:[.,]\d+)?\s?(?:kg|g|l|dl|cl|ml|Stück|Stk\.?|Rollen|Blatt|Waschgänge|WG|m)\b/i;
+const SIZE = /((?:\d+\s?[x×]\s?)?\d+(?:[.,]\d+)?\s?(?:kg|g|l|dl|cl|ml|Stück|Stk\.?|Rollen|Blatt|Paar|m)(?:\s?[x×]\s?\d+(?:[.,]\d+)?\s?(?:kg|g|l|dl|cl|ml))?)\s*$/i;
 
 const SHOPS = {
   aldi: {
@@ -45,8 +45,13 @@ const SHOPS = {
       if (!p || !p.offers) return null;
       const crumbs = (ld.find((x) => x['@type'] === 'BreadcrumbList') || {}).itemListElement || [];
       const cat = crumbs.filter((c) => c.position >= 3 && c.position < crumbs.length).map((c) => decode(c.name));
-      const size = (html.match(/"sellingSize"\s*:\s*"([^"]{1,30})"/) || [])[1] || '';
-      return { n: decode(p.name), b: decode(p.brand && p.brand.name), p: num(p.offers.price), i: Array.isArray(p.image) ? p.image[0] : p.image, k: cat[0] || '', m: decode(size) };
+      const price = num(p.offers.price);
+      // Die Menge steht im sichtbaren Text direkt vor dem Preis: «Blattspinat 750 g (CHF 3.99/1 kg) CHF 2.99 inkl. MwSt.»
+      const text = textOf(html), at = price ? text.indexOf(`CHF ${price.toFixed(2)} inkl. MwSt.`) : -1;
+      const before = at >= 0 ? text.slice(Math.max(0, at - 140), at).replace(/\(CHF[^)]*\)/g, '').trim() : '';
+      const size = (before.match(SIZE) || [])[1] || '';
+      const brand = decode(p.brand && p.brand.name);
+      return { n: decode(p.name), b: brand === 'ALDI' ? '' : brand, p: price, i: Array.isArray(p.image) ? p.image[0] : p.image, k: cat[0] || '', m: size };
     },
   },
   lidl: {
@@ -56,8 +61,12 @@ const SHOPS = {
       const price = num(meta(html, 'product:price:amount'));
       const title = (meta(html, 'og:title') || decode((html.match(/<title[^>]*>([^<]*)/i) || [])[1])).replace(/\s*\|\s*Lidl Schweiz\s*$/i, '');
       if (!price || !title) return null;
-      const crumbs = Array.from(html.matchAll(/<li class="item (?:category[^"]*)"[^>]*>\s*<a[^>]*>([^<]+)</gi), (m) => decode(m[1]));
-      return { n: title, b: decode((html.match(/class="[^"]*brand[^"]*"[^>]*>\s*([^<]{2,40})</i) || [])[1]), p: price, i: meta(html, 'og:image'), k: crumbs[0] || '', m: '' };
+      // Sichtbarer Text: «11 . 95 * CHF pro 6x0,5l | 1L = 3.98 CHF Auf die Merkliste Feldschlösschen Alle Produkte»
+      const text = textOf(html);
+      const size = (text.match(/CHF pro ([^|]{1,28}?)(?: \||\s+Auf die Merkliste)/) || [])[1] || '';
+      const brand = (text.match(/Auf die Merkliste (.{1,40}?) Alle Produkte/) || [])[1] || '';
+      const img = meta(html, 'og:image');
+      return { n: title, b: brand, p: price, i: /\/placeholder\//.test(img) ? '' : img, k: '', m: size.trim() };
     },
   },
 };
@@ -110,7 +119,7 @@ mkdirSync(OUT, { recursive: true });
 const items = [], seen = new Set();
 let fails = 0, streak = 0, done = 0;
 for (const url of urls) {
-  await wait(1200 + Math.floor(Math.random() * 400));
+  await wait(700 + Math.floor(Math.random() * 300));
   done++;
   try {
     const r = await get(url);

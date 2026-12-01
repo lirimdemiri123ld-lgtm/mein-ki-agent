@@ -12,8 +12,9 @@ jobs:
       - name: Stichprobe aus dem Sortiment lesen
         run: |
           rm -rf out && mkdir -p out
-          node tools/katalog.mjs aldi --limit 24 --debug 3 --out out
-          node tools/katalog.mjs lidl --limit 24 --debug 3 --out out
+          node tools/katalog.mjs aldi --limit 260 --debug 1 --out out &
+          node tools/katalog.mjs lidl --limit 260 --debug 1 --out out &
+          wait
       - name: Ergebnis speichern
         run: |
           git config user.name "github-actions[bot]"
