@@ -759,9 +759,19 @@
   }
   // Tasche: so voll wie die Einkaufsliste. Ruhebilder des Clips: leer, Milch drin, Eier drin, Apfel drin.
   const BAG_REST = [0, 34, 52, 76];
+  // Immer nur ein Produkt aufs Mal: bis zum nächsten Ruhebild spielen, kurz halten, dann erst das nächste
+  let bagStep = 0, bagGoal = 0, bagTimer = 0, bagBusy = false;
+  function bagNext() {
+    clearTimeout(bagTimer);
+    if (bagStep === bagGoal) { bagBusy = false; return; }
+    bagBusy = true;
+    bagStep += bagGoal > bagStep ? 1 : -1;
+    bagClip.playTo(BAG_REST[bagStep], bagGoal >= bagStep ? 24 : 40, () => { bagTimer = setTimeout(bagNext, 650); });
+  }
   function paintBag(openCount) {
     bagClip.load();
-    bagClip.playTo(BAG_REST[Math.min(3, openCount)], 30);
+    bagGoal = Math.min(3, openCount);
+    if (!bagBusy) bagNext();
   }
   // Milchtüte: winkt kurz und löst sich auf, wenn das letzte Stück eines Produkts weg ist
   let byeTimer = 0;
