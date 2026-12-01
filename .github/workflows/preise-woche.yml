@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        quelle: [open-prices, aldi, lidl]
+        quelle: [open-prices, aldi, lidl, volg, landi, denner, ottos]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,17 +30,18 @@ jobs:
       - name: Daten laden
         run: |
           mkdir -p neu
+          # Lehnt ein Händler ab oder ist er heute schon geladen, entsteht keine Datei: die alten Daten bleiben stehen.
           if [ "${{ matrix.quelle }}" = "open-prices" ]; then
-            node tools/preise.mjs --out neu
+            node tools/preise.mjs --out neu || echo "Open Prices: kein neuer Abzug."
           else
-            node tools/katalog.mjs "${{ matrix.quelle }}" --out neu
+            node tools/katalog.mjs "${{ matrix.quelle }}" --out neu || echo "${{ matrix.quelle }}: kein neues Sortiment."
           fi
           ls -la neu
       - uses: actions/upload-artifact@v4
         with:
           name: daten-${{ matrix.quelle }}
           path: neu/*.json
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 7
   speichern:
     name: Auf die Seite stellen
