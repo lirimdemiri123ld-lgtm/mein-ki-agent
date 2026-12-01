@@ -1,0 +1,1284 @@
+{
+ "volgshop.ch": {
+  "host": "https://www.volgshop.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.volgshop.ch/robots.txt",
+   "html": false,
+   "error": "",
+   "disallowAll": false,
+   "disallow": [
+    "/wp-content/uploads/wc-logs/",
+    "/wp-content/uploads/woocommerce_transient_files/",
+    "/wp-content/uploads/woocommerce_uploads/",
+    "/*?add-to-cart=",
+    "/*?*add-to-cart=",
+    "/wp-admin/"
+   ]
+  },
+  "sitemaps": [
+   "https://www.volgshop.ch/sitemap_index.xml"
+  ],
+  "maps": [
+   {
+    "url": "https://www.volgshop.ch/sitemap_index.xml",
+    "status": 200,
+    "index": true,
+    "count": 7,
+    "sample": [
+     "https://www.volgshop.ch/page-sitemap.xml",
+     "https://www.volgshop.ch/product-sitemap1.xml",
+     "https://www.volgshop.ch/product-sitemap2.xml",
+     "https://www.volgshop.ch/product-sitemap3.xml"
+    ]
+   },
+   {
+    "url": "https://www.volgshop.ch/page-sitemap.xml",
+    "status": 200,
+    "index": false,
+    "count": 9,
+    "sample": [
+     "https://www.volgshop.ch/",
+     "https://www.volgshop.ch/datenschutz/",
+     "https://www.volgshop.ch/shop/",
+     "https://www.volgshop.ch/my-account/"
+    ],
+    "segs": {
+     "/": 1,
+     "/datenschutz": 1,
+     "/shop": 1,
+     "/my-account": 1,
+     "/konto-loeschen": 1,
+     "/agb": 1,
+     "/kontaktformular": 1,
+     "/bezahlen": 1,
+     "/cart": 1
+    }
+   },
+   {
+    "url": "https://www.volgshop.ch/product-sitemap1.xml",
+    "status": 200,
+    "index": false,
+    "count": 201,
+    "sample": [
+     "https://www.volgshop.ch/shop/",
+     "https://www.volgshop.ch/product/nektarinen-gelb-import-ca-500g/",
+     "https://www.volgshop.ch/product/fruehkartoffeln-1kg-beutel/",
+     "https://www.volgshop.ch/product/schweinssteak-mariniert-2x-ca-150g/"
+    ],
+    "segs": {
+     "/shop": 1,
+     "/product/nektarinen-gelb-import-ca-500g": 1,
+     "/product/fruehkartoffeln-1kg-beutel": 1,
+     "/product/schweinssteak-mariniert-2x-ca-150g": 1,
+     "/product/aprikosen-ca-500g": 1,
+     "/product/galia-melonen-stk": 1,
+     "/product/cognac-steak-3x-ca-150g": 1,
+     "/product/zuckermais-ip-suisse-500g": 1,
+     "/product/weizentoast-500g": 1,
+     "/product/cailler-branche-gipfel-85g": 1
+    }
+   }
+  ],
+  "urls": 210,
+  "candidates": 200,
+  "pages": [
+   {
+    "url": "https://www.volgshop.ch/product/underberg-3x2cl/",
+    "status": 200,
+    "size": 140067,
+    "products": [
+     {
+      "name": "Underberg 3x2cl - Volg online Shop",
+      "price": "5.40",
+      "currency": "CHF",
+      "gtin": "",
+      "sku": "108046",
+      "image": "[object Object]",
+      "size": "",
+      "category": "Getränke"
+     }
+    ],
+    "ogImage": "https://www.volgshop.ch/wp-content/uploads/2025/06/Underberg.jpg",
+    "priceMeta": "<meta property=\"product:price:amount\" content=\"5.4\" />",
+    "title": "Underberg 3x2cl - Volg online Shop",
+    "error": ""
+   },
+   {
+    "url": "https://www.volgshop.ch/product/landjaeger-2-paar-200g/",
+    "status": 200,
+    "size": 140727,
+    "products": [
+     {
+      "name": "Landjäger 2 Paar 200g - Volg online Shop",
+      "price": "6.50",
+      "currency": "CHF",
+      "gtin": "",
+      "sku": "551264",
+      "image": "[object Object]",
+      "size": "",
+      "category": "Fleischwaren, Fisch &amp; Fleischalternativen"
+     }
+    ],
+    "ogImage": "https://www.volgshop.ch/wp-content/uploads/2025/06/volg-landjaeger.jpg",
+    "priceMeta": "<meta property=\"product:price:amount\" content=\"6.5\" />",
+    "title": "Landjäger 2 Paar 200g - Volg online Shop",
+    "error": ""
+   },
+   {
+    "url": "https://www.volgshop.ch/product/mini-baby-bel-netzli-132g/",
+    "status": 200,
+    "size": 144553,
+    "products": [
+     {
+      "name": "Mini Babybel Netzli 132g - Volg online Shop",
+      "price": "3.40",
+      "currency": "CHF",
+      "gtin": "",
+      "sku": "552122",
+      "image": "[object Object]",
+      "size": "",
+      "category": "Milchprodukte, Eier &amp; frische Fertiggerichte &gt; Käse &amp; Frischkäse"
+     }
+    ],
+    "ogImage": "https://www.volgshop.ch/wp-content/uploads/2025/06/Mini-Baby-Bel-Netzli-132G-1024x590.jpg",
+    "priceMeta": "<meta property=\"product:price:amount\" content=\"3.4\" />",
+    "title": "Mini Babybel Netzli 132g - Volg online Shop",
+    "error": ""
+   }
+  ],
+  "verdict": "Produktseiten mit Preis lesbar (3 von 3)"
+ },
+ "volg.ch": {
+  "host": "https://www.volg.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.volg.ch/robots.txt",
+   "html": false,
+   "error": "",
+   "disallowAll": false,
+   "disallow": [
+    "/typo3/",
+    "/typo3_src/"
+   ]
+  },
+  "sitemaps": [
+   "/sitemap.xml"
+  ],
+  "maps": [
+   {
+    "url": "/sitemap.xml",
+    "status": 0,
+    "index": false,
+    "count": 0,
+    "sample": [],
+    "segs": {}
+   }
+  ],
+  "urls": 0,
+  "candidates": 0,
+  "pages": [],
+  "verdict": "keine Produktdaten mit Preis gefunden"
+ },
+ "farmy.ch": {
+  "host": "https://www.farmy.ch",
+  "robots": {
+   "status": 0,
+   "final": "https://www.farmy.ch/robots.txt",
+   "html": false,
+   "error": "TypeError: fetch failed"
+  },
+  "verdict": "robots.txt nicht lesbar oder abgewiesen"
+ },
+ "spar.ch": {
+  "host": "https://www.spar.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.spar.ch/robots.txt",
+   "html": false,
+   "error": "",
+   "disallowAll": false,
+   "disallow": [
+    "/typo3/",
+    "/typo3conf/",
+    "/*?id=*",
+    "/*cHash",
+    "/*tx_powermail_pi1",
+    "/*tx_form_formframework",
+    "/fileadmin/Intern_nicht_indexiert/",
+    "/intranet_files/"
+   ]
+  },
+  "sitemaps": [
+   "https://www.spar.ch/sitemap.xml"
+  ],
+  "maps": [
+   {
+    "url": "https://www.spar.ch/sitemap.xml",
+    "status": 200,
+    "index": true,
+    "count": 11,
+    "sample": [
+     "https://www.spar.ch/sitemap.xml?sitemap=products&cHash=261d238f56177222614673d8e3adc23f",
+     "https://www.spar.ch/sitemap.xml?sitemap=pages&cHash=410fb078ff0b5682d483726d0969d757",
+     "https://www.spar.ch/sitemap.xml?sitemap=blog&cHash=819565da9fbf49c829aec56ca20d25bc",
+     "https://www.spar.ch/sitemap.xml?sitemap=markets&cHash=08df2849a5289236cfdee16b790213d7"
+    ]
+   },
+   {
+    "url": "https://www.spar.ch/sitemap.xml?sitemap=products&cHash=261d238f56177222614673d8e3adc23f",
+    "status": 200,
+    "index": false,
+    "count": 681,
+    "sample": [
+     "https://www.spar.ch/sortiment/artikel/spar-n1-orangensaft-gekuehlt",
+     "https://www.spar.ch/sortiment/artikel/spar-n1-mischsalat",
+     "https://www.spar.ch/sortiment/artikel/spar-n1-rindshackfleisch",
+     "https://www.spar.ch/sortiment/artikel/spar-n1-schweins-nierstueck-steak"
+    ],
+    "segs": {
+     "/sortiment/artikel": 681
+    }
+   },
+   {
+    "url": "https://www.spar.ch/sitemap.xml?sitemap=pages&cHash=410fb078ff0b5682d483726d0969d757",
+    "status": 200,
+    "index": false,
+    "count": 101,
+    "sample": [
+     "https://www.spar.ch/",
+     "https://www.spar.ch/aktuelles/angebote",
+     "https://www.spar.ch/kontakt",
+     "https://www.spar.ch/standorte"
+    ],
+    "segs": {
+     "/karriere/deine-lehre-bei-spar": 13,
+     "/sortiment/eigenmarke": 6,
+     "/trinkgenuss/winzer-und-weine": 3,
+     "/aktuelles/angebote": 2,
+     "/spar-friends/friends-of-wine": 2,
+     "/aktuelles/angebote-eurospar": 2,
+     "/": 1,
+     "/kontakt": 1,
+     "/standorte": 1,
+     "/spar-friends": 1
+    }
+   }
+  ],
+  "urls": 782,
+  "candidates": 682,
+  "pages": [
+   {
+    "url": "https://www.spar.ch/sortiment/artikel/6-korn-brot",
+    "status": 200,
+    "size": 1987639,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "6 Korn Brot",
+    "error": ""
+   },
+   {
+    "url": "https://www.spar.ch/sortiment/artikel/meat-more-schwartenmagen",
+    "status": 200,
+    "size": 1865103,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "Meat &amp; More Schwartenmagen",
+    "error": ""
+   },
+   {
+    "url": "https://www.spar.ch/sortiment/artikel/spar-allzweckreiniger-lemon",
+    "status": 200,
+    "size": 1982741,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "SPAR Allzweckreiniger Lemon",
+    "error": ""
+   }
+  ],
+  "verdict": "keine Produktdaten mit Preis gefunden"
+ },
+ "ottos.ch": {
+  "host": "https://www.ottos.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.ottos.ch/robots.txt",
+   "html": false,
+   "error": "",
+   "disallowAll": false,
+   "disallow": [
+    "*/checkout/*",
+    "*/order-confirmation*",
+    "*/my-account*",
+    "*/login",
+    "*/multiuser-login",
+    "/api/*",
+    "*/search*",
+    "/*?viewtype",
+    "/*?sort",
+    "/*&viewtype",
+    "/*&sort"
+   ]
+  },
+  "sitemaps": [
+   "https://www.ottos.ch/sitemap.xml"
+  ],
+  "maps": [
+   {
+    "url": "https://www.ottos.ch/sitemap.xml",
+    "status": 200,
+    "index": true,
+    "count": 27,
+    "sample": [
+     "https://api.ottos.ch/medias/Homepage-de-CHF-1123312079945136228.xml?context=bWFzdGVyfHJvb3R8MzI5fHRleHQveG1sfGFEQTJMMmhtTnk4MU1UZzNNelU0TlRRMk16TXlOaTlJYjIxbGNHRm5aUzFrWlMxRFNFWXRNVEV5TXpNeE1qQTNPVGswTlRFek5qSXlPQzU0Yld3fGJiYjU1YWI2NGYxOTdjYzE1NWE2NmNmYTg4ZGIxMTRlYTNiMGFmZjA1YmYwMDkyOWE4NTFmYzZlNzAzOTA3N2Y",
+     "https://api.ottos.ch/medias/Homepage-fr-CHF-9654049344895640392.xml?context=bWFzdGVyfHJvb3R8MzI5fHRleHQveG1sfGFEQXpMMmhtWVM4MU1UZzNNelU0TlRVeU9EZzJNaTlJYjIxbGNHRm5aUzFtY2kxRFNFWXRPVFkxTkRBME9UTTBORGc1TlRZME1ETTVNaTU0Yld3fDU0ZTk4YWI5MmM0ZDY5MmQ0ZjYxNzBmNDUzODUxNzQ5OWQ5ZWI4M2E4N2U2NWViZTllZDY2NDI3MDc4NTg0MmQ",
+     "https://api.ottos.ch/medias/Homepage-it-CHF-15867248987445870688.xml?context=bWFzdGVyfHJvb3R8MzI5fHRleHQveG1sfGFHTTFMMmhtWVM4MU1UZzNNelU0TlRVNU5ETTVPQzlJYjIxbGNHRm5aUzFwZEMxRFNFWXRNVFU0TmpjeU5EZzVPRGMwTkRVNE56QTJPRGd1ZUcxc3xlYWY0NzczZGQzZTU1MWJkYjE3NWUwOGFlNzg2ZDQwMDZiMzIwZTA0YzMyYTNjYWQ3YTFjNTk5MTc2ZGYzZWU2",
+     "https://api.ottos.ch/medias/Product-de-CHF-0-1680047215123399147.xml?context=bWFzdGVyfHJvb3R8MTI2MDY1MjZ8dGV4dC94bWx8YURrMEwyZzVOUzgxTVRnM016VTROamN3T0RVeE1DOVFjbTlrZFdOMExXUmxMVU5JUmkwd0xURTJPREF3TkRjeU1UVXhNak16T1RreE5EY3VlRzFzfDc3NjNmZGM3NjFkODFjNzc0OTUxN2Y3NmNmNDg3YmVjMjljOTc4ZDdkMzBiNGRiNGMzZmMwMmI4MjJiNTE3MGY"
+    ]
+   },
+   {
+    "url": "https://api.ottos.ch/medias/Product-de-CHF-0-1680047215123399147.xml?context=bWFzdGVyfHJvb3R8MTI2MDY1MjZ8dGV4dC94bWx8YURrMEwyZzVOUzgxTVRnM016VTROamN3T0RVeE1DOVFjbTlrZFdOMExXUmxMVU5JUmkwd0xURTJPREF3TkRjeU1UVXhNak16T1RreE5EY3VlRzFzfDc3NjNmZGM3NjFkODFjNzc0OTUxN2Y3NmNmNDg3YmVjMjljOTc4ZDdkMzBiNGRiNGMzZmMwMmI4MjJiNTE3MGY",
+    "status": 200,
+    "index": false,
+    "count": 50000,
+    "sample": [
+     "https://www.ottos.ch/de/beauty-gesundheit/parfum/damenparfums/giorgio-armani-my-way-eau-de-parfum/p/base_314406",
+     "https://www.ottos.ch/de/beauty-gesundheit/parfum/herrenparfums/viktor-rolf-spicebomb-eau-de-toilette/p/base_316355",
+     "https://www.ottos.ch/de/beauty-gesundheit/parfum/herrenparfums/dolce-gabbana-k-homme-eau-de-toilette/p/base_328252",
+     "https://www.ottos.ch/de/beauty-gesundheit/parfum/damenparfums/lancome-la-vie-est-belle-eau-de-parfum/p/base_352866"
+    ],
+    "segs": {
+     "/de/bekleidung-schuhe": 15876,
+     "/de/sport-freizeit": 11615,
+     "/de/beauty-gesundheit": 11359,
+     "/de/supermarkt-weine": 4318,
+     "/de/baby-kinder": 2209,
+     "/de/heimtextil-bettwaren": 1847,
+     "/de/moebel-wohnaccessoires": 1713,
+     "/de/haushalt-elektro": 980,
+     "/de/c": 24,
+     "/de/inspiration-neuheiten": 19
+    }
+   },
+   {
+    "url": "https://api.ottos.ch/medias/Product-de-CHF-1-10630194905514316715.xml?context=bWFzdGVyfHJvb3R8MTI3Nzc0NTR8dGV4dC94bWx8YUdNMEwyZzRaUzgxTVRnM016VTROamt3TlRFeE9DOVFjbTlrZFdOMExXUmxMVU5JUmkweExURXdOak13TVRrME9UQTFOVEUwTXpFMk56RTFMbmh0YkF8OTdhZTcwMzUxMGY0NDU4ZTA3MTMxODAyNmFjMzllMDBmZmIzZTNhOGZmMzA3MDhhYTc3OWEzNjk4ZTg4NWEwMA",
+    "status": 200,
+    "index": false,
+    "count": 50000,
+    "sample": [
+     "https://www.ottos.ch/de/sport-freizeit/sportarten/running/saucony-damen-laufschuh-endorphin-shift-2/p/3710480006",
+     "https://www.ottos.ch/de/sport-freizeit/sportarten/running/saucony-damen-laufschuh-endorphin-shift-2/p/3710480011",
+     "https://www.ottos.ch/de/sport-freizeit/sportarten/running/saucony-damen-laufschuh-endorphin-shift-2/p/3710480012",
+     "https://www.ottos.ch/de/bekleidung-schuhe/kinder/kinderschuhe/head-junior-tennisschuh-revolt-pro-4.0/p/3712570002"
+    ],
+    "segs": {
+     "/de/bekleidung-schuhe": 18822,
+     "/de/beauty-gesundheit": 13624,
+     "/de/sport-freizeit": 7616,
+     "/de/baby-kinder": 3576,
+     "/de/supermarkt-weine": 2673,
+     "/de/moebel-wohnaccessoires": 1311,
+     "/de/heimtextil-bettwaren": 1228,
+     "/de/haushalt-elektro": 962,
+     "/de/inspiration-neuheiten": 104,
+     "/de/c": 39
+    }
+   }
+  ],
+  "urls": 100000,
+  "candidates": 100000,
+  "pages": [
+   {
+    "url": "https://www.ottos.ch/de/bekleidung-schuhe/damen/damenbekleidung/hosen/sherpa-damen-velotights-humla/p/3617240003",
+    "status": 200,
+    "size": 878982,
+    "products": [
+     {
+      "name": "Sherpa Damen-Velotights Humla M",
+      "price": 6,
+      "currency": "CHF",
+      "gtin": "",
+      "sku": "3617240003",
+      "image": "https://api.ottos.ch/medias/product-overlay-361724-01?context=bWFzdGVyfGltYWdlc3wyNDU2MTh8aW1hZ2UvanBlZ3xhRGsyTDJnNE1TOHlOemMwTnpJMU5qZzVNelEzTUM5d2NtOWtkV04wTF",
+      "size": "",
+      "category": ""
+     }
+    ],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "Sherpa Damen-Velotights Humla M | OTTO’S",
+    "error": ""
+   },
+   {
+    "url": "https://www.ottos.ch/de/sport-freizeit/sportarten/running/saucony-damen-laufschuh-endorphin-shift-2/p/3710480006",
+    "status": 200,
+    "size": 863412,
+    "products": [
+     {
+      "name": "Saucony Damen-Laufschuh Endorphin Shift 2 39",
+      "price": 60,
+      "currency": "CHF",
+      "gtin": "",
+      "sku": "3710480006",
+      "image": "https://api.ottos.ch/medias/product-overlay-371048-01-mint?context=bWFzdGVyfGltYWdlc3w0MDE2NDN8aW1hZ2UvanBlZ3xhR05oTDJoalppOHlOemMwTnpjMk5ESTBNRFF4TkM5d2NtOWtkV",
+      "size": "",
+      "category": ""
+     }
+    ],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "Saucony Damen-Laufschuh Endorphin Shift 2 39 | OTTO’S",
+    "error": ""
+   },
+   {
+    "url": "https://www.ottos.ch/de/heimtextil-bettwaren/bettwaesche/bettwaesche-satin-gestreifte-stickerei-uni/p/4206140007",
+    "status": 200,
+    "size": 883284,
+    "products": [
+     {
+      "name": "Bettwäsche Satin gestreifte Stickerei uni 240x240 Bettwäsche, beige",
+      "price": 15,
+      "currency": "CHF",
+      "gtin": "",
+      "sku": "4206140007",
+      "image": "https://api.ottos.ch/medias/product-overlay-420614-0001-01?context=bWFzdGVyfGltYWdlc3wzMjA1ODh8aW1hZ2UvanBlZ3xhR1E1TDJoa01DOHlPREkzTURBME16Z3lOREUxT0M5d2NtOWtkV",
+      "size": "",
+      "category": ""
+     }
+    ],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "Bettwäsche Satin gestreifte Stickerei uni 240x240 Bettwäsche, beige | OTTO’S",
+    "error": ""
+   }
+  ],
+  "verdict": "Produktseiten mit Preis lesbar (3 von 3)"
+ },
+ "landi.ch": {
+  "host": "https://www.landi.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.landi.ch/robots.txt",
+   "html": false,
+   "error": "",
+   "disallowAll": false,
+   "disallow": [
+    "/login",
+    "/login?",
+    "/checkout/delivery/warenkorb",
+    "/checkout/pickup/warenkorb",
+    "/checkout/merkzettel",
+    "/searchresult?query=",
+    "/fr/searchresult",
+    "/fr/login",
+    "/fr/checkout/memo",
+    "/fr/checkout/pickup/warenkorb",
+    "/fr/checkout/delivery/warenkorb"
+   ]
+  },
+  "sitemaps": [
+   "https://www.landi.ch/sitemap.xml"
+  ],
+  "maps": [
+   {
+    "url": "https://www.landi.ch/sitemap.xml",
+    "status": 200,
+    "index": false,
+    "count": 2,
+    "sample": [
+     "https://www.landi.ch/fr/sitemap.xml",
+     "https://www.landi.ch/de/sitemap.xml"
+    ],
+    "segs": {
+     "/fr/sitemap.xml": 1,
+     "/de/sitemap.xml": 1
+    }
+   }
+  ],
+  "urls": 2,
+  "candidates": 0,
+  "pages": [
+   {
+    "url": "https://www.landi.ch/fr/sitemap.xml",
+    "status": 200,
+    "size": 1786961,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "",
+    "error": ""
+   },
+   {
+    "url": "https://www.landi.ch/de/sitemap.xml",
+    "status": 200,
+    "size": 1691014,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "",
+    "error": ""
+   }
+  ],
+  "verdict": "keine Produktdaten mit Preis gefunden"
+ },
+ "brack.ch": {
+  "host": "https://www.brack.ch",
+  "robots": {
+   "status": 0,
+   "final": "https://www.brack.ch/robots.txt",
+   "html": false,
+   "error": "TimeoutError: The operation was aborted due to timeout"
+  },
+  "verdict": "robots.txt nicht lesbar oder abgewiesen"
+ },
+ "galaxus.ch": {
+  "host": "https://www.galaxus.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.galaxus.ch/robots.txt",
+   "html": false,
+   "error": "",
+   "disallowAll": false,
+   "disallow": [
+    "/cert",
+    "/Files",
+    "*/Explore?",
+    "*/explore?",
+    "*/Explore/*",
+    "*/explore/*",
+    "*/Search",
+    "*/search",
+    "*/SaleNew",
+    "*/salenew",
+    "*/SaleIso",
+    "*/saleiso",
+    "*/Comparison/",
+    "*/comparison/",
+    "*/User/",
+    "*/user/",
+    "*/NewDiscussion/",
+    "*/newdiscussion/",
+    "*/Ratings/RatingForm",
+    "*/ratings/ratingform",
+    "*/MarketingTeaser/SaveNewImpressions/",
+    "*/marketingteaser/savenewimpressions/",
+    "*/Management",
+    "*/management",
+    "*/*filterGrid="
+   ]
+  },
+  "sitemaps": [
+   "https://www.galaxus.ch/sitemap/v2/default-sitemap.xml",
+   "https://www.galaxus.ch/sitemap/v2/producttypes-sitemap.xml",
+   "https://www.galaxus.ch/sitemap/v2/products-sitemap.xml",
+   "https://www.galaxus.ch/sitemap/v2/news-sitemap.xml"
+  ],
+  "maps": [
+   {
+    "url": "https://www.galaxus.ch/sitemap/v2/default-sitemap.xml",
+    "status": 200,
+    "index": true,
+    "count": 498,
+    "sample": [
+     "https://www.galaxus.ch/sitemap/v2/default-0.xml",
+     "https://www.galaxus.ch/sitemap/v2/default-1.xml",
+     "https://www.galaxus.ch/sitemap/v2/default-2.xml",
+     "https://www.galaxus.ch/sitemap/v2/default-3.xml"
+    ]
+   },
+   {
+    "url": "https://www.galaxus.ch/sitemap/v2/default-0.xml",
+    "status": 200,
+    "index": false,
+    "count": 10000,
+    "sample": [
+     "https://www.galaxus.ch/de/accessories/nike-free-tr-8-38-sneakers-10000059",
+     "https://www.galaxus.ch/de/accessories/nike-air-force-1-low-retro-41-sneakers-10000073",
+     "https://www.galaxus.ch/de/accessories/nike-air-force-1-low-retro-40-sneakers-10000103",
+     "https://www.galaxus.ch/de/accessories/palladium-stiefelette-38-boots-stiefel-10000212"
+    ],
+    "segs": {
+     "/de/accessories": 10000
+    }
+   },
+   {
+    "url": "https://www.galaxus.ch/sitemap/v2/default-1.xml",
+    "status": 200,
+    "index": false,
+    "count": 10000,
+    "sample": [
+     "https://www.galaxus.ch/de/accessories/humpert-patent-sattelstuetze-288mm-2880-mm-sattelstuetze-10221500",
+     "https://www.galaxus.ch/de/accessories/humpert-patent-sattelstuetze-314mm-3140-mm-sattelstuetze-10221504",
+     "https://www.galaxus.ch/de/accessories/humpert-patent-sattelstuetze-294mm-2940-mm-sattelstuetze-10221505",
+     "https://www.galaxus.ch/de/accessories/humpert-patent-sattelstuetze-296mm-2960-mm-sattelstuetze-10221507"
+    ],
+    "segs": {
+     "/de/accessories": 10000
+    }
+   },
+   {
+    "url": "https://www.galaxus.ch/sitemap/v2/producttypes-sitemap.xml",
+    "status": 200,
+    "index": true,
+    "count": 1,
+    "sample": [
+     "https://www.galaxus.ch/sitemap/v2/producttypes-0.xml"
+    ]
+   },
+   {
+    "url": "https://www.galaxus.ch/sitemap/v2/producttypes-0.xml",
+    "status": 200,
+    "index": false,
+    "count": 3140,
+    "sample": [
+     "https://www.galaxus.ch/de/s10/producttype/babyflasche-zubehoer-1001",
+     "https://www.galaxus.ch/de/s10/producttype/kinderschemel-1002",
+     "https://www.galaxus.ch/de/s10/producttype/wickeltasche-1003",
+     "https://www.galaxus.ch/de/s10/producttype/kinderwagen-1004"
+    ],
+    "segs": {
+     "/de/s4": 619,
+     "/de/s1": 516,
+     "/de/s3": 462,
+     "/de/s2": 274,
+     "/de/s14": 260,
+     "/de/s6": 210,
+     "/de/s5": 200,
+     "/de/s7": 139,
+     "/de/s12": 135,
+     "/de/s10": 118
+    }
+   }
+  ],
+  "urls": 23140,
+  "candidates": 22504,
+  "pages": [
+   {
+    "url": "https://www.galaxus.ch/de/accessories/cisco-ge-sfp-lc-connector-transceiver-10151331",
+    "status": 200,
+    "size": 119539,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "Zubehör für Cisco Ge Sfp Lc Connector - Galaxus",
+    "error": ""
+   },
+   {
+    "url": "https://www.galaxus.ch/de/accessories/digitus-cat-6-u-utp-patchkabel5mgruen-uutp-cat6-5-m-netzwerkkabel-10255257",
+    "status": 200,
+    "size": 146446,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "Zubehör für Digitus CAT 6 U-UTP Patchkabel,5m,Grün - Galaxus",
+    "error": ""
+   },
+   {
+    "url": "https://www.galaxus.ch/de/accessories/bijouteria-piercingverschluss-edelstahl-kristall-piercing-10575673",
+    "status": 200,
+    "size": 154089,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "Zubehör für Bijouteria Piercingverschluss - Galaxus",
+    "error": ""
+   }
+  ],
+  "verdict": "keine Produktdaten mit Preis gefunden"
+ },
+ "aligro.ch": {
+  "host": "https://www.aligro.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.aligro.ch/robots.txt",
+   "html": false,
+   "error": "",
+   "disallowAll": false,
+   "disallow": [
+    "/admin",
+    "/admin2",
+    "/adminlte",
+    "/vadmin",
+    "/panier",
+    "/panier/check-out"
+   ]
+  },
+  "sitemaps": [
+   "https://www.aligro.ch/sitemap.xml"
+  ],
+  "maps": [
+   {
+    "url": "https://www.aligro.ch/sitemap.xml",
+    "status": 404,
+    "index": false,
+    "count": 0,
+    "sample": [],
+    "segs": {}
+   }
+  ],
+  "urls": 0,
+  "candidates": 0,
+  "pages": [],
+  "verdict": "keine Produktdaten mit Preis gefunden"
+ },
+ "manor.ch": {
+  "host": "https://www.manor.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.manor.ch/robots.txt",
+   "html": false,
+   "error": "",
+   "disallowAll": false,
+   "disallow": [
+    "/*?_=*",
+    "/*?*lea_source=",
+    "/*?*leaengagement=",
+    "/*?*bvroute=",
+    "/*?*option-dropdown=",
+    "/*?*selected-product-set=",
+    "/de/cart",
+    "/fr/cart",
+    "/it/cart",
+    "/de/checkout",
+    "/fr/checkout",
+    "/it/checkout",
+    "/de/my-account",
+    "/fr/my-account",
+    "/it/my-account",
+    "/en/",
+    "*/search*",
+    "/*?q=*",
+    "/*&q=*",
+    "/de/Shop/Schmuck-%26-Uhren/",
+    "/fr/Shop/Bijoux-%26-Montres/",
+    "/it/Shop/Gioielli-%26-Orologi/",
+    "/de/Shop/Heim-%26-Haushalt/",
+    "/fr/Shop/Maison-%26-m%C3%A9nage",
+    "/it/Shop/Casa-%26-casalinghi/"
+   ]
+  },
+  "sitemaps": [
+   "https://www.manor.ch/sitemap.xml"
+  ],
+  "maps": [
+   {
+    "url": "https://www.manor.ch/sitemap.xml",
+    "status": 200,
+    "index": true,
+    "count": 399,
+    "sample": [
+     "https://www.manor.ch/sub-sitemaps/BRAND-de-CHF-0.xml",
+     "https://www.manor.ch/sub-sitemaps/BRAND-de-CHF-1.xml",
+     "https://www.manor.ch/sub-sitemaps/BRAND-de-CHF-10.xml",
+     "https://www.manor.ch/sub-sitemaps/BRAND-de-CHF-2.xml"
+    ]
+   },
+   {
+    "url": "https://www.manor.ch/sub-sitemaps/BRAND-de-CHF-0.xml",
+    "status": 200,
+    "index": false,
+    "count": 10000,
+    "sample": [
+     "https://www.manor.ch/de/shop/damen/damenbekleidung/t-shirts-tops/b/billie-eilish/woman-clothing-t-shirts-and-polos",
+     "https://www.manor.ch/de/shop/herren/accessoires/portemonnaies/geldboersen/b/spiral/men-accessories-goods-classic",
+     "https://www.manor.ch/de/shop/buecher/b/nordsuedverlag/books",
+     "https://www.manor.ch/de/shop/multimedia/telefonie-navigation/b/neue-kategorie/multimedia-telephone-navigation"
+    ],
+    "segs": {
+     "/de/shop": 9957,
+     "/de/chanel": 8,
+     "/de/nyx-professional-makeup": 5,
+     "/de/clarins-brandshop": 5,
+     "/de/dior": 5,
+     "/de/apple": 4,
+     "/de/estee-lauder": 3,
+     "/de/lancome": 2,
+     "/de/garten-und-grill": 2,
+     "/de/hermes": 2
+    }
+   },
+   {
+    "url": "https://www.manor.ch/sub-sitemaps/BRAND-de-CHF-1.xml",
+    "status": 200,
+    "index": false,
+    "count": 10000,
+    "sample": [
+     "https://www.manor.ch/de/shop/kinder/babyernaehrung/b/maispops/kids-meal",
+     "https://www.manor.ch/de/shop/heim-reisen/handarbeit-kurzwaren/garn/wolle/b/sombo/living-haberdashery-yarn-wool",
+     "https://www.manor.ch/de/shop/wein/wein-sortiment/rotwein/b/maison-les-alexandrins/redwine",
+     "https://www.manor.ch/de/shop/damen/damenbekleidung/shorts/jeans-shorts/b/apricot/woman-clothing-shorts-denim-shorts"
+    ],
+    "segs": {
+     "/de/shop": 9950,
+     "/de/chanel": 9,
+     "/de/estee-lauder": 8,
+     "/de/clinique": 4,
+     "/de/sephora": 4,
+     "/de/maybelline": 4,
+     "/de/lancome": 3,
+     "/de/mac-cosmetics": 3,
+     "/de/apple": 3,
+     "/de/dior": 2
+    }
+   }
+  ],
+  "urls": 20000,
+  "candidates": 161,
+  "pages": [
+   {
+    "url": "https://www.manor.ch/de/shop/heim-reisen/aufbewahrung-reinigungsmittel/reinigungsprodukte/reinigungsmittel/oberflaechenreiniger/b/bondi-wash/living-utility-cleaning-products-surface-cleaner-surface",
+    "status": 200,
+    "size": 303071,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "Bondi Wash Oberflächenreiniger | online kaufen - Manor",
+    "error": ""
+   },
+   {
+    "url": "https://www.manor.ch/de/shop/papeterie/papier-papierprodukte/verpacken-versenden/etiketten-aufkleber/b/i-am-creative/paper-mail-packaging-labels-stickers",
+    "status": 200,
+    "size": 278860,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "I am Creative Etiketten &amp; Aufkleber | online kaufen - Manor",
+    "error": ""
+   },
+   {
+    "url": "https://www.manor.ch/de/shop/heim-reisen/esszimmer/geschirr/mugs/b/58products/living-dining-room-crockery-mugs",
+    "status": 200,
+    "size": 346939,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "58products Mugs | online kaufen - Manor",
+    "error": ""
+   }
+  ],
+  "verdict": "keine Produktdaten mit Preis gefunden"
+ },
+ "globus.ch": {
+  "host": "https://www.globus.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.globus.ch/robots.txt",
+   "html": false,
+   "error": "",
+   "disallowAll": false,
+   "disallow": []
+  },
+  "sitemaps": [
+   "https://www.globus.ch/sitemap.xml"
+  ],
+  "maps": [
+   {
+    "url": "https://www.globus.ch/sitemap.xml",
+    "status": 403,
+    "index": false,
+    "count": 0,
+    "sample": [],
+    "segs": {}
+   }
+  ],
+  "urls": 0,
+  "candidates": 0,
+  "pages": [],
+  "verdict": "keine Produktdaten mit Preis gefunden"
+ },
+ "mueller.ch": {
+  "host": "https://www.mueller.ch",
+  "robots": {
+   "status": 403,
+   "final": "https://www.mueller.ch/robots.txt",
+   "html": true,
+   "error": ""
+  },
+  "verdict": "robots.txt nicht lesbar oder abgewiesen"
+ },
+ "rossmann.ch": {
+  "host": "https://www.rossmann.ch",
+  "robots": {
+   "status": 404,
+   "final": "https://www.rossmann.ch/robots.txt",
+   "html": true,
+   "error": ""
+  },
+  "verdict": "robots.txt nicht lesbar oder abgewiesen"
+ },
+ "migrolino.ch": {
+  "host": "https://www.migrolino.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.migrolino.ch/robots.txt",
+   "html": false,
+   "error": "",
+   "disallowAll": false,
+   "disallow": [
+    "/cpresources/",
+    "/vendor/",
+    "/.env",
+    "/version.txt",
+    "/admin/",
+    "/cmsadm/",
+    "/api/",
+    "/node/add/",
+    "/suche/",
+    "/user/register/",
+    "/user/password/",
+    "/user/login/",
+    "/user/logout/",
+    "/index.php?p=admin/install",
+    "/?q=admin/",
+    "/?q=node/add/",
+    "/?q=search/",
+    "/?q=user/password/",
+    "/?q=user/register/",
+    "/?q=user/login/",
+    "/?q=user/logout/"
+   ]
+  },
+  "sitemaps": [
+   "https://www.migrolino.ch/de/sitemap.xml",
+   "https://www.migrolino.ch/fr/sitemap.xml",
+   "https://www.migrolino.ch/it/sitemap.xml",
+   "https://www.mio-shops.ch/de/sitemap.xml",
+   "https://www.mio-shops.ch/fr/sitemap.xml",
+   "https://www.mio-shops.ch/it/sitemap.xml",
+   "https://www.migrolino-ag.ch/de/sitemap.xml",
+   "https://www.migrolino-ag.ch/fr/sitemap.xml"
+  ],
+  "maps": [
+   {
+    "url": "https://www.migrolino.ch/de/sitemap.xml",
+    "status": 200,
+    "index": true,
+    "count": 5,
+    "sample": [
+     "https://www.migrolino.ch/de/sitemaps-1-section-sectionDienstleistungen-1-sitemap.xml",
+     "https://www.migrolino.ch/de/sitemaps-1-section-sectionHomepage-1-sitemap.xml",
+     "https://www.migrolino.ch/de/sitemaps-1-section-sectionLocations-1-sitemap.xml",
+     "https://www.migrolino.ch/de/sitemaps-1-section-sectionServicenavigation-1-sitemap.xml"
+    ]
+   },
+   {
+    "url": "https://www.migrolino.ch/de/sitemaps-1-section-sectionDienstleistungen-1-sitemap.xml",
+    "status": 200,
+    "index": false,
+    "count": 15,
+    "sample": [
+     "https://www.migrolino.ch/de/services/parkplaetze",
+     "https://www.migrolino.ch/de/services/kunden-wc",
+     "https://www.migrolino.ch/de/services/cafe-royal-to-go",
+     "https://www.migrolino.ch/de/services/cafe-royal-iced-coffee"
+    ],
+    "segs": {
+     "/de/services": 15
+    }
+   },
+   {
+    "url": "https://www.migrolino.ch/de/sitemaps-1-section-sectionHomepage-1-sitemap.xml",
+    "status": 200,
+    "index": false,
+    "count": 1,
+    "sample": [
+     "https://www.migrolino.ch/de"
+    ],
+    "segs": {
+     "/de": 1
+    }
+   },
+   {
+    "url": "https://www.migrolino.ch/fr/sitemap.xml",
+    "status": 200,
+    "index": true,
+    "count": 5,
+    "sample": [
+     "https://www.migrolino.ch/fr/sitemaps-1-section-sectionDienstleistungen-2-sitemap.xml",
+     "https://www.migrolino.ch/fr/sitemaps-1-section-sectionHomepage-2-sitemap.xml",
+     "https://www.migrolino.ch/fr/sitemaps-1-section-sectionLocations-2-sitemap.xml",
+     "https://www.migrolino.ch/fr/sitemaps-1-section-sectionServicenavigation-2-sitemap.xml"
+    ]
+   },
+   {
+    "url": "https://www.migrolino.ch/fr/sitemaps-1-section-sectionDienstleistungen-2-sitemap.xml",
+    "status": 200,
+    "index": false,
+    "count": 15,
+    "sample": [
+     "https://www.migrolino.ch/fr/services/parkplaetze",
+     "https://www.migrolino.ch/fr/services/kunden-wc",
+     "https://www.migrolino.ch/fr/services/cafe-royal-to-go-2",
+     "https://www.migrolino.ch/fr/services/cafe-royal-to-go"
+    ],
+    "segs": {
+     "/fr/services": 15
+    }
+   }
+  ],
+  "urls": 31,
+  "candidates": 0,
+  "pages": [
+   {
+    "url": "https://www.migrolino.ch/de/services/alkoholverkauf",
+    "status": 200,
+    "size": 337956,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "migrolino | Shopfinder",
+    "error": ""
+   },
+   {
+    "url": "https://www.migrolino.ch/de",
+    "status": 200,
+    "size": 337952,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "migrolino | Shopfinder",
+    "error": ""
+   },
+   {
+    "url": "https://www.migrolino.ch/fr/services/geldautomat",
+    "status": 200,
+    "size": 337956,
+    "products": [],
+    "ogImage": "",
+    "priceMeta": "",
+    "title": "migrolino | Shopfinder",
+    "error": ""
+   }
+  ],
+  "verdict": "keine Produktdaten mit Preis gefunden"
+ },
+ "alnatura.ch": {
+  "host": "https://www.alnatura.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.alnatura.ch/robots.txt",
+   "html": true,
+   "error": ""
+  },
+  "verdict": "robots.txt nicht lesbar oder abgewiesen"
+ },
+ "topcc.ch": {
+  "host": "https://www.topcc.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.topcc.ch/robots.txt",
+   "html": false,
+   "error": "",
+   "disallowAll": false,
+   "disallow": [
+    "/typo3/",
+    "/typo3conf/",
+    "/*?id=*",
+    "/*cHash",
+    "/*tx_powermail_pi1",
+    "/*tx_form_formframework"
+   ]
+  },
+  "sitemaps": [
+   "https://www.topcc.ch/sitemap.xml"
+  ],
+  "maps": [
+   {
+    "url": "https://www.topcc.ch/sitemap.xml",
+    "status": 200,
+    "index": true,
+    "count": 9,
+    "sample": [
+     "https://www.topcc.ch/sitemap.xml?sitemap=pages&cHash=410fb078ff0b5682d483726d0969d757",
+     "https://www.topcc.ch/sitemap.xml?sitemap=news&cHash=d9f085883ec0cbda6c8ed4be019c76cb",
+     "https://www.topcc.ch/sitemap.xml?sitemap=markets&cHash=08df2849a5289236cfdee16b790213d7",
+     "https://www.topcc.ch/sitemap.xml?sitemap=wines&cHash=c38e29975afe16ab1a7208796213f3d6"
+    ]
+   },
+   {
+    "url": "https://www.topcc.ch/sitemap.xml?sitemap=pages&cHash=410fb078ff0b5682d483726d0969d757",
+    "status": 200,
+    "index": false,
+    "count": 106,
+    "sample": [
+     "https://www.topcc.ch/",
+     "https://www.topcc.ch/aktuelles",
+     "https://www.topcc.ch/genusswelten/weinwelt",
+     "https://www.topcc.ch/sortiment"
+    ],
+    "segs": {
+     "/karriere/lehre-bei-topcc": 7,
+     "/genusswelten/weinwelt": 4,
+     "/sortiment/vorbestellung-fleisch": 4,
+     "/genusswelten/rezeptwelt": 2,
+     "/kundenbereich/kartenantrag": 2,
+     "/content-elements/order-article": 2,
+     "/kundenbereich/einkaufskarte-fuer-vereine": 2,
+     "/aktuelles/treueaktion-boretti": 2,
+     "/aktuelles/grill-und-chill": 2,
+     "/": 1
+    }
+   },
+   {
+    "url": "https://www.topcc.ch/sitemap.xml?sitemap=news&cHash=d9f085883ec0cbda6c8ed4be019c76cb",
+    "status": 200,
+    "index": false,
+    "count": 134,
+    "sample": [
+     "https://www.topcc.ch/detail/die-temperatur-macht-den-geschmack",
+     "https://www.topcc.ch/detail/dekantieren-und-karaffieren",
+     "https://www.topcc.ch/detail/genuss-nach-mass",
+     "https://www.topcc.ch/detail/gute-lagerung-ist-die-halbe-miete"
+    ],
+    "segs": {
+     "/detail/die-temperatur-macht-den-geschmack": 1,
+     "/detail/dekantieren-und-karaffieren": 1,
+     "/detail/genuss-nach-mass": 1,
+     "/detail/gute-lagerung-ist-die-halbe-miete": 1,
+     "/detail/louis-sire-de-vaud": 1,
+     "/detail/die-14-hauptallergene": 1,
+     "/detail/fuer-party-und-eventveranstalter": 1,
+     "/detail/premium-fleisch-aus-nachhaltiger-produktion": 1,
+     "/detail/3-schritte-zum-perfekten-steak": 1,
+     "/detail/exotische-fruechte": 1
+    }
+   }
+  ],
+  "urls": 240,
+  "candidates": 1,
+  "pages": [
+   {
+    "url": "https://www.topcc.ch/detail/premium-fleisch-aus-nachhaltiger-produktion",
+    "status": 200,
+    "size": 448433,
+    "products": [],
+    "ogImage": "https://www.topcc.ch/fileadmin/_processed_/0/0/csm_topcc_header_bediente_metzgerei_ec8a032dcf.jpg",
+    "priceMeta": "",
+    "title": "TopCC AG: Bediente Metzgerei",
+    "error": ""
+   }
+  ],
+  "verdict": "keine Produktdaten mit Preis gefunden"
+ },
+ "stash.ch": {
+  "host": "https://www.stash.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.alfies.ch/stash",
+   "html": true,
+   "error": ""
+  },
+  "verdict": "robots.txt nicht lesbar oder abgewiesen"
+ },
+ "denner.ch": {
+  "host": "https://www.denner.ch",
+  "robots": {
+   "status": 200,
+   "final": "https://www.denner.ch/robots.txt",
+   "html": false,
+   "error": "",
+   "disallowAll": false,
+   "disallow": [
+    "/headless-brick-preview/",
+    "/de/checkout",
+    "/fr/checkout",
+    "/it/checkout",
+    "/de/shopping-list",
+    "/fr/shopping-list",
+    "/it/shopping-list",
+    "*/open-id-connect-/auth?_target*"
+   ]
+  },
+  "sitemaps": [
+   "https://www.denner.ch/sitemap.xml"
+  ],
+  "maps": [
+   {
+    "url": "https://www.denner.ch/sitemap.xml",
+    "status": 200,
+    "index": true,
+    "count": 7,
+    "sample": [
+     "https://www.denner.ch/sitemap.default.xml",
+     "https://www.denner.ch/sitemap.site_1.xml",
+     "https://www.denner.ch/sitemap.recipe.xml",
+     "https://www.denner.ch/sitemap.recipe_category.xml"
+    ]
+   },
+   {
+    "url": "https://www.denner.ch/sitemap.default.xml",
+    "status": 200,
+    "index": false,
+    "count": 1,
+    "sample": [
+     "https://www.denner.ch/"
+    ],
+    "segs": {
+     "/": 1
+    }
+   },
+   {
+    "url": "https://www.denner.ch/sitemap.site_1.xml",
+    "status": 200,
+    "index": false,
+    "count": 713,
+    "sample": [
+     "https://www.denner.ch",
+     "https://www.denner.ch/de",
+     "https://www.denner.ch/de/aktionen",
+     "https://www.denner.ch/de/aktionen/aktuelle-aktionen"
+    ],
+    "segs": {
+     "/de/weinshop": 139,
+     "/fr/shop-des-vins": 138,
+     "/it/shop-vini": 137,
+     "/de/ueber-uns": 35,
+     "/it/su-di-noi": 34,
+     "/fr/a-propos-de-denner": 33,
+     "/fr/d%C3%A9couvrir": 24,
+     "/de/entdecken": 23,
+     "/it/scoprire": 23,
+     "/de/services": 18
+    }
+   }
+  ],
+  "urls": 714,
+  "candidates": 17,
+  "pages": [
+   {
+    "url": "https://www.denner.ch/de/entdecken/produkte-highlights/bio-produkte",
+    "status": 200,
+    "size": 194961,
+    "products": [],
+    "ogImage": "https://www.denner.ch/og-image.png",
+    "priceMeta": "",
+    "title": "Bio-Produkte  | Denner",
+    "error": ""
+   },
+   {
+    "url": "https://www.denner.ch/de/entdecken/produkte-highlights/isana-pflegeprodukte",
+    "status": 200,
+    "size": 377219,
+    "products": [],
+    "ogImage": "https://www.denner.ch/og-image.png",
+    "priceMeta": "",
+    "title": "Pflege-Produkte ISANA | Denner",
+    "error": ""
+   },
+   {
+    "url": "https://www.denner.ch/de/entdecken/produkte-highlights/notvorrat",
+    "status": 200,
+    "size": 277660,
+    "products": [],
+    "ogImage": "https://www.denner.ch/og-image.png",
+    "priceMeta": "",
+    "title": "Notvorrat | Denner",
+    "error": ""
+   }
+  ],
+  "verdict": "keine Produktdaten mit Preis gefunden"
+ }
+}
