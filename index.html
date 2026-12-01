@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFFFFF">
+<title>Mein Kühlschrank</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/app-192.png">
+<link rel="apple-touch-icon" href="img/app-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="head">
+      <span class="logo" id="logo" aria-hidden="true"><img id="logoImg" src="img/logo.webp" alt="" width="44" height="44"></span>
+      <div class="titles">
+        <h1 id="title">Mein Kühlschrank</h1>
+        <p class="sub" id="subline" role="status"></p>
+      </div>
+      <button type="button" class="round" id="manualBtn" aria-label="Produkt von Hand hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+    </div>
+    <div class="search" id="searchBox" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <label class="vh" for="q">Im Kühlschrank suchen</label>
+      <input type="text" id="q" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Im Kühlschrank suchen">
+      <button type="button" class="search-scan" id="searchScan" aria-label="Strichcode scannen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 8v8"/><path d="M12 8v8"/><path d="M16 8v8"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="view" id="viewBestand" aria-labelledby="title">
+      <p class="notice" id="storeNote" hidden>Dieser Browser speichert nichts dauerhaft. Deine Einträge gehen verloren, wenn du die Seite schliesst.</p>
+      <div class="welcome" id="welcome" hidden>
+        <div class="welcome-art"><img id="welcomeImg" src="img/kuehlschrank.webp" alt="" width="851" height="545"></div>
+        <h2>Dein Kühlschrank ist noch leer</h2>
+        <p>Scanne den Strichcode eines Produkts. Name und Bild kommen automatisch, du ergänzt nur das Ablaufdatum.</p>
+        <button type="button" class="btn is-primary is-wide" id="firstScan">Erstes Produkt scannen</button>
+      </div>
+      <div class="cats" id="cats" role="group" aria-label="Nach Kategorie filtern" hidden></div>
+      <div class="view" id="groups"></div>
+    </section>
+
+    <section class="view" id="viewEinkauf" aria-labelledby="title" hidden>
+      <form class="add" id="shopForm">
+        <label class="vh" for="shopInput">Artikel für die Einkaufsliste</label>
+        <input type="text" id="shopInput" maxlength="80" autocomplete="off" placeholder="Artikel hinzufügen">
+        <button type="submit" class="round is-brand" id="shopAddBtn" aria-label="Artikel hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+      </form>
+      <div class="suggest" id="suggest" hidden>
+        <p class="label">Läuft ab. Nachkaufen?</p>
+        <div class="chips" id="suggestChips"></div>
+      </div>
+      <ul class="list" id="shopList"></ul>
+      <p class="empty" id="shopEmpty" hidden>Die Liste ist leer. Markierst du im Kühlschrank ein Produkt als aufgebraucht, landet es hier.</p>
+      <div class="actions" id="shopActions" hidden>
+        <button type="button" class="btn" id="copyBtn">Liste kopieren</button>
+        <button type="button" class="link" id="clearDoneBtn">Erledigte entfernen</button>
+      </div>
+    </section>
+
+    <p class="credit">Produktdaten und Fotos: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL, CC BY-SA). Deine Einträge bleiben auf diesem Gerät.</p>
+  </main>
+
+  <div class="dock">
+    <div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="toastUndo" hidden>Rückgängig</button></div>
+    <nav class="nav" aria-label="Hauptnavigation">
+      <a href="#bestand" id="tabBestand"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6Z"/><path d="M5 10h14"/><path d="M15 7v6"/></svg></span><span>Kühlschrank</span></a>
+      <button type="button" class="scan" id="scanBtn"><span class="scan-dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 8v8"/><path d="M12 8v8"/><path d="M16 8v8"/></svg></span><span>Scannen</span></button>
+      <a href="#einkauf" id="tabEinkauf"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg><span class="pip" id="shopCount" hidden></span></span><span>Einkauf</span></a>
+    </nav>
+  </div>
+</div>
+
+<dialog class="sheet" id="scanSheet" aria-labelledby="scanTitle">
+  <div class="sheet-body">
+    <span class="grab" aria-hidden="true"></span>
+    <div class="sheet-head">
+      <h2 id="scanTitle">Strichcode scannen</h2>
+      <button type="button" class="link" id="scanClose">Schliessen</button>
+    </div>
+    <div class="cam" id="camBox">
+      <video id="scanVideo" playsinline muted autoplay></video>
+      <span class="cam-frame" aria-hidden="true"></span>
+    </div>
+    <p class="cam-msg" id="scanMsg" role="status"></p>
+    <div class="actions">
+      <button type="button" class="btn" id="torchBtn" aria-pressed="false" hidden>Licht an</button>
+      <button type="button" class="btn" id="typeBtn">Nummer eintippen</button>
+    </div>
+    <form class="add" id="typeForm" hidden>
+      <label class="vh" for="typeInput">Nummer unter dem Strichcode</label>
+      <input type="text" id="typeInput" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="Nummer unter dem Strichcode">
+      <button type="submit" class="btn is-primary" id="typeGo">Suchen</button>
+    </form>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="formSheet" aria-labelledby="formTitle">
+  <form class="sheet-body" id="itemForm" novalidate>
+    <span class="grab" aria-hidden="true"></span>
+    <div class="sheet-head">
+      <h2 id="formTitle">Neues Produkt</h2>
+      <button type="button" class="link" id="formClose">Schliessen</button>
+    </div>
+
+    <div class="found" id="foundBox" hidden>
+      <span class="pic" id="foundPic" aria-hidden="true"></span>
+      <div>
+        <p class="found-msg" id="foundMsg" role="status"></p>
+        <p class="hint" id="foundEan"></p>
+      </div>
+    </div>
+
+    <div class="field" id="fieldDate">
+      <label for="fDate">Ablaufdatum</label>
+      <input type="date" id="fDate">
+      <div class="quick" id="dateChips">
+        <button type="button" id="plus3" data-plus="3">+3 Tage</button>
+        <button type="button" id="plus7" data-plus="7">+7 Tage</button>
+        <button type="button" id="plus14" data-plus="14">+14 Tage</button>
+        <button type="button" id="plus30" data-plus="30">+30 Tage</button>
+        <button type="button" id="plusNone" data-plus="">Kein Datum</button>
+      </div>
+    </div>
+    <div class="field" id="fieldArt">
+      <label for="fArt">Art des Datums</label>
+      <select id="fArt">
+        <option value="mhd">Mindestens haltbar bis</option>
+        <option value="verbrauch">Zu verbrauchen bis</option>
+        <option value="geschaetzt">Geschätzt</option>
+      </select>
+    </div>
+    <div class="field" id="fieldName">
+      <label for="fName">Produkt</label>
+      <input type="text" id="fName" maxlength="80" autocomplete="off" placeholder="z. B. Vollrahm">
+    </div>
+    <div class="two" id="fieldMore">
+      <div class="field">
+        <label for="fDetail">Marke, Menge</label>
+        <input type="text" id="fDetail" maxlength="80" autocomplete="off" placeholder="z. B. 2.5 dl">
+      </div>
+      <div class="field">
+        <label for="fCat">Kategorie</label>
+        <select id="fCat"></select>
+      </div>
+    </div>
+    <p class="error" id="formError" role="alert" hidden></p>
+    <div class="stack">
+      <button type="submit" class="btn is-primary is-wide" id="formSave">In den Kühlschrank</button>
+      <button type="button" class="btn is-wide" id="formSaveNext">Speichern und weiter scannen</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="itemSheet" aria-labelledby="itemTitle">
+  <div class="sheet-body">
+    <span class="grab" aria-hidden="true"></span>
+    <div class="item-head">
+      <span class="pic is-big" id="itemPic" aria-hidden="true"></span>
+      <div>
+        <h2 id="itemTitle"></h2>
+        <p class="item-line" id="itemLine"></p>
+      </div>
+    </div>
+    <p class="advice" id="itemAdvice" hidden></p>
+    <div class="stack">
+      <button type="button" class="btn is-primary is-wide" id="actBuy">Aufgebraucht und nachkaufen</button>
+      <button type="button" class="btn is-wide" id="actUsed">Aufgebraucht</button>
+      <button type="button" class="btn is-wide" id="actTrash">Entsorgt</button>
+      <div class="sheet-head">
+        <button type="button" class="link" id="actEdit">Bearbeiten</button>
+        <button type="button" class="link" id="itemClose">Schliessen</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="priceSheet" aria-labelledby="priceTitle">
+  <div class="sheet-body">
+    <span class="grab" aria-hidden="true"></span>
+    <div class="sheet-head">
+      <h2 id="priceTitle"></h2>
+      <button type="button" class="link" id="priceClose">Schliessen</button>
+    </div>
+    <p class="hint">Jeder Knopf öffnet die Suche beim Händler in einem neuen Fenster. Dort siehst du den aktuellen Preis.</p>
+    <div class="stack" id="priceLinks"></div>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="copySheet" aria-labelledby="copyTitle">
+  <div class="sheet-body">
+    <span class="grab" aria-hidden="true"></span>
+    <div class="sheet-head">
+      <h2 id="copyTitle">Einkaufsliste</h2>
+      <button type="button" class="link" id="copyClose">Schliessen</button>
+    </div>
+    <p class="hint">Markier den Text und kopier ihn von Hand.</p>
+    <label class="vh" for="copyText">Einkaufsliste als Text</label>
+    <textarea id="copyText" rows="8" readonly></textarea>
+  </div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
