@@ -1,0 +1,123 @@
+{
+ "tabs": [
+  {
+   "laden": "Aldi2'759",
+   "zeilen": 46,
+   "mitBild": 45,
+   "buchstabe": 1,
+   "haengt": 0,
+   "beispiel": [
+    "2-in-1-Toilettenbürste -> https://dm.emea.cms.aldi.cx/is/image/aldiprodeu/product/jpg/scaleWidth/300/e4ee8cc8-17a1-4",
+    "Home Creation 3D-Leuchtstern -> https://dm.emea.cms.aldi.cx/is/image/aldiprodeu/product/jpg/scaleWidth/300/3b10ba33-47d9-4"
+   ]
+  },
+  {
+   "laden": "Denner64",
+   "zeilen": 46,
+   "mitBild": 46,
+   "buchstabe": 0,
+   "haengt": 0,
+   "beispiel": [
+    "Arctic Fish atlantisches Lachsrückenfilet -> https://denner.imgix.net/assets/20d210d0-e487-4c40-8ba5-833834a09615/web/661822_25_01_24.p",
+    "Asia Gourmet Crispy Shrimps -> https://denner.imgix.net/assets/7e7e95df-c64d-4531-a074-1ea28de075ed/web/904521_23_02_15.p"
+   ]
+  },
+  {
+   "laden": "Landi591",
+   "zeilen": 46,
+   "mitBild": 46,
+   "buchstabe": 0,
+   "haengt": 0,
+   "beispiel": [
+    "2CV mit Vieille Prune 100 ml -> https://www.landi.ch/ImageOriginal/Img/product/016/976/16976_2cv-mit-vieille-prune-100-ml_",
+    "Abricotine Morand 43% 70 cl -> https://www.landi.ch/ImageOriginal/Img/product/045/601/45601_abricotine-morand-43-70-cl_45"
+   ]
+  },
+  {
+   "laden": "Lidl3'097",
+   "zeilen": 46,
+   "mitBild": 37,
+   "buchstabe": 9,
+   "haengt": 0,
+   "beispiel": [
+    "--- Old el Paso Taco Mix -> kein Bild",
+    "--- Sluups Sluups Ginger Shot -> kein Bild"
+   ]
+  },
+  {
+   "laden": "Volg686",
+   "zeilen": 46,
+   "mitBild": 46,
+   "buchstabe": 0,
+   "haengt": 0,
+   "beispiel": [
+    "A. Vogel Augentropfen 10ml -> https://www.volgshop.ch/wp-content/uploads/2025/08/AVogel-Augen-Tropfen10ML.jpg",
+    "A. Vogel Husten Sirup 200ml -> https://www.volgshop.ch/wp-content/uploads/2025/06/AVogel-Husten-Sirup-609x1024.jpg"
+   ]
+  },
+  {
+   "laden": "Gemeldet818",
+   "zeilen": 46,
+   "mitBild": 39,
+   "buchstabe": 7,
+   "haengt": 0,
+   "beispiel": [
+    "Toastbrot Weizen -> https://images.openfoodfacts.org/images/products/000/002/005/1426/front_en.25.400.jpg",
+    "Nutella -> https://images.openfoodfacts.org/images/products/000/008/017/6800/front_en.321.400.jpg"
+   ]
+  }
+ ],
+ "suche": {
+  "Milch": {
+   "zeilen": 23,
+   "mitBild": 21,
+   "buchstabe": 2,
+   "haengt": 0,
+   "beispiel": [
+    "Mikado Milch -> https://dm.emea.cms.aldi.cx/is/image/aldiprodeu/product/jpg/scaleWidth/300/cc26b495-3dc5-4",
+    "BIO-Milch -> https://dm.emea.cms.aldi.cx/is/image/aldiprodeu/product/jpg/scaleWidth/300/95625f16-a901-4"
+   ]
+  },
+  "Butter": {
+   "zeilen": 23,
+   "mitBild": 20,
+   "buchstabe": 3,
+   "haengt": 0,
+   "beispiel": [
+    "Butter -> https://dm.emea.cms.aldi.cx/is/image/aldiprodeu/product/jpg/scaleWidth/300/71a03886-1e67-4",
+    "Qualité Suisse Bio Butter -> https://sortiment.lidl.ch/media/catalog/product/cache/01ac656d42d771456e2ee4639e4ecea8/3/2"
+   ]
+  },
+  "Red Bull": {
+   "zeilen": 22,
+   "mitBild": 18,
+   "buchstabe": 4,
+   "haengt": 0,
+   "beispiel": [
+    "Red Bull Zero -> https://sortiment.lidl.ch/media/catalog/product/cache/01ac656d42d771456e2ee4639e4ecea8/1/8",
+    "Red Bull Energy Drink -> https://sortiment.lidl.ch/media/catalog/product/cache/01ac656d42d771456e2ee4639e4ecea8/1/8"
+   ]
+  },
+  "Joghurt": {
+   "zeilen": 23,
+   "mitBild": 19,
+   "buchstabe": 4,
+   "haengt": 0,
+   "beispiel": [
+    "Milbona Crunchy Joghurt -> https://sortiment.lidl.ch/media/catalog/product/cache/01ac656d42d771456e2ee4639e4ecea8/1/1",
+    "Bio Joghurt -> https://sortiment.lidl.ch/media/catalog/product/cache/01ac656d42d771456e2ee4639e4ecea8/3/3"
+   ]
+  },
+  "Brot": {
+   "zeilen": 23,
+   "mitBild": 21,
+   "buchstabe": 2,
+   "haengt": 0,
+   "beispiel": [
+    "Schwingerkönig Brot -> https://sortiment.lidl.ch/media/catalog/product/cache/01ac656d42d771456e2ee4639e4ecea8/5/1",
+    "Panetteria Gallus-Brot -> https://dm.emea.cms.aldi.cx/is/image/aldiprodeu/product/jpg/scaleWidth/300/e29fdaf0-1aa9-4"
+   ]
+  }
+ },
+ "fehler": {}
+}
