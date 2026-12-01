@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        quelle: [open-prices, aldi, lidl, volg, landi, denner, ottos]
+        quelle: [open-prices, aldi, lidl, volg, landi, denner, ottos, laeden]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,6 +33,8 @@ jobs:
           # Lehnt ein Händler ab oder ist er heute schon geladen, entsteht keine Datei: die alten Daten bleiben stehen.
           if [ "${{ matrix.quelle }}" = "open-prices" ]; then
             node tools/preise.mjs --out neu || echo "Open Prices: kein neuer Abzug."
+          elif [ "${{ matrix.quelle }}" = "laeden" ]; then
+            node tools/laeden.mjs --out neu || echo "Ladenliste: kein neuer Abzug."
           else
             node tools/katalog.mjs "${{ matrix.quelle }}" --out neu || echo "${{ matrix.quelle }}: kein neues Sortiment."
           fi
