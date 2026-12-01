@@ -12,10 +12,10 @@ jobs:
       - name: Stichprobe aus den neuen Läden
         run: |
           rm -rf out && mkdir -p out
-          node tools/katalog.mjs volg --limit 40 --debug 2 --out out || true &
-          node tools/katalog.mjs ottos --limit 40 --debug 2 --out out || true &
-          node tools/katalog.mjs landi --limit 60 --debug 2 --out out || true &
-          node tools/katalog.mjs denner --limit 40 --debug 3 --out out || true &
+          node tools/katalog.mjs volg --limit 130 --out out || true &
+          node tools/katalog.mjs ottos --limit 40 --out out || true &
+          node tools/katalog.mjs landi --limit 130 --out out || true &
+          node tools/katalog.mjs denner --limit 80 --out out || true &
           wait
           ls -la out
       - name: Ergebnis speichern

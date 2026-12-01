@@ -64,8 +64,8 @@ async function get(url) {
 const locs = (xml) => Array.from(xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)/g), (m) => m[1].trim().replace(/&amp;/g, '&'));
 async function sitemap(url) { await wait(1200); const r = await get(url); if (r.status !== 200) throw new Error(`Sitemap ${url}: HTTP ${r.status}`); return locs(r.text); }
 
-// Kategorien bei Landi, die zu Essen und Trinken gehören
-const LANDI_FOOD = /getraenk|mineralwasser|suessgetraenk|bier|wein|most|saft|sirup|spirituosen|lebensmittel|teigwaren|konserven|snack|suesswaren|schokolade|kaffee|\btee\b|milch|speiseoel|essig|gewuerz|honig|konfituere|mehl|zucker|reis|sauce|eier|kaese|fleisch|wurst|brot|muesli|biscuit|chips|nuesse|duerrobst|suppe/;
+// Landi nummeriert seine Kategorien: 20… sind Getränke, 21… Lebensmittel
+const LANDI_FOOD = /_(?:20|21)\d+$/;
 
 const SHOPS = {
   aldi: {
@@ -137,18 +137,14 @@ const SHOPS = {
     name: 'Landi', host: 'https://www.landi.ch', minFresh: 40,
     urls: async () => {
       const all = (await sitemap('https://www.landi.ch/de/sitemap.xml')).filter((u) => /\/shop\/[^/]+_\d+\/[^/]+_\d+$/.test(u));
-      const cats = {};
-      for (const u of all) { const c = u.split('/')[4]; cats[c] = (cats[c] || 0) + 1; }
-      const food = all.filter((u) => LANDI_FOOD.test(u.split('/')[4]));
-      console.log('Landi: Kategorien mit Essen und Trinken:', JSON.stringify(Object.fromEntries(Object.entries(cats).filter(([c]) => LANDI_FOOD.test(c)))));
-      if (DEBUG) writeFileSync(`${OUT}/debug-landi-kategorien.json`, JSON.stringify(cats, null, 1));
-      return food;
+      return all.filter((u) => LANDI_FOOD.test(u.split('/')[4]));
     },
     parse(html) {
       const p = ldProduct(html);
       if (!p) return null;
-      const crumbs = crumbsOf(html);
-      return { n: decode(p.name), b: decode(typeof p.brand === 'object' ? p.brand && p.brand.name : p.brand), p: num(offerOf(p).price), i: imageOf(p), k: crumbs.length > 2 ? crumbs[crumbs.length - 2] : '', m: '' };
+      // Beschreibung der Seite: «Getränke, Spirituosen, Spirituosen Geschenkartikel. CHF 32.10»
+      const cats = meta(html, 'description').split('. CHF')[0].split(',').map((x) => x.trim()).filter(Boolean);
+      return { n: decode(p.name), b: decode(typeof p.brand === 'object' ? p.brand && p.brand.name : p.brand), p: num(offerOf(p).price), i: imageOf(p), k: cats[1] || cats[0] || '', m: '' };
     },
   },
   denner: {
@@ -172,7 +168,8 @@ const SHOPS = {
       const m = text.match(/(\d+\.\d{2})\s+statt\s+(\d+\.\d{2})/);
       const price = num(p ? offerOf(p).price : m && m[1]) || num(m && m[1]);
       const img = (p && imageOf(p)) || meta(html, 'og:image');
-      return { n: title, b: decode(p && p.brand && (p.brand.name || p.brand)), p: price, i: /og-image\.png$/.test(img) ? '' : img, k: 'Aktion', m: '', s: m ? num(m[2]) : null };
+      const size = decode(p && p.description);
+      return { n: title, b: '', p: price, i: /og-image\.png$/.test(img) ? '' : img, k: 'Aktion', m: size.length <= 60 ? size : '', s: m && num(m[1]) === price ? num(m[2]) : null };
     },
   },
 };
