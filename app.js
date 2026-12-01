@@ -731,7 +731,7 @@
     };
     return c;
   }
-  const fridgeClip = makeClip('clip', 62, 'clip', false);
+  const fridgeClip = makeClip('clip', 73, 'clip', false);
   fridgeClip.onDraw = () => $('fridge').classList.add('is-live');
   const bagClip = makeClip('bagClip', 77, 'tasche', true);
   const byeClip = makeClip('byeClip', 74, 'tuete', true);
