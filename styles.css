@@ -468,3 +468,9 @@ dialog.sheet[open] { animation: rise .5s var(--ease-out); }
 /* Scanner: Schalter für das Lesen des Ablaufdatums */
 .check { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 15px; color: var(--ink); }
 .check input { width: 22px; height: 22px; accent-color: var(--ink); flex: none; }
+
+/* Eigenen Preis eintragen */
+.own { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.own-title { grid-column: 1 / -1; font-weight: 600; font-size: 15px; }
+.own-hint { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.own select, .own input { min-width: 0; height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; }

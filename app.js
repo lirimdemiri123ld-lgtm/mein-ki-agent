@@ -209,7 +209,7 @@
         name: str(x.n), brand: str(x.b), size: str(x.m), cat: str(x.k), preis: x.p, statt: typeof x.s === 'number' && x.s > x.p ? x.s : 0,
         img: httpsUrl(/^https:/.test(img) ? img : img ? ip + img : ''), url: httpsUrl(up + str(x.u)),
         nw, bw: wordsOf(x.b), head: wordsOf(str(x.n).split(',')[0]).filter((w) => !/^\d/.test(w)).pop() || '',
-        t1: kindTok,
+        t1: kindTok, tk: toks.filter((t) => !LEAD_WORDS.includes(t)),
         sk,
       });
     }
@@ -230,6 +230,8 @@
       // Zwei Suchwörter, die der Händler zusammenschreibt: «Energy Drink» und «Energydrink»
       const i = words.indexOf(w);
       if (best < 5 && ((i + 1 < words.length && x.nw.includes(w + words[i + 1])) || (i > 0 && x.nw.includes(words[i - 1] + w)))) best = 5;
+      // Ein Suchwort, das der Händler getrennt schreibt: «Redbull» und «Red Bull»
+      if (best < 5 && (x.bw.join('') === w || x.nw.some((n, k) => k + 1 < x.nw.length && n + x.nw[k + 1] === w))) best = 5;
       if (!best) return 0;
       total += best;
     }
@@ -256,7 +258,18 @@
     // Ein einzelnes Suchwort muss die Art des Produkts sein, nicht eine Sorte: «Milch» passt zu «Vollmilch 3,5%»,
     // aber nicht zu «Lindor Milch» oder «Flüssigseife Milch+Honig».
     const one = words.length === 1 ? words[0] : '';
-    const kind = (x) => !one || x.t1 === one || x.t1.endsWith(one) || x.bw.includes(one);
+    // Steht die Marke vor der Art («Kinder Milchschnitte»), zählt das erste Wort nach der Marke
+    const allB = wordsOf(brand);
+    const kindOf = (x) => (x.tk || []).find((t) => !allB.includes(t) && !x.bw.includes(t)) || x.t1;
+    const kind = (x) => { if (!one) return true; const k = kindOf(x); return x.t1 === one || x.t1.endsWith(one) || k === one || k.endsWith(one) || x.bw.includes(one) || x.bw.join('') === one || (x.tk || []).slice(0, 2).join('') === one; };
+    // Ohne Mengenangabe gilt die Grösse, die die meisten Händler für dieses Produkt führen (Red Bull: 250 ml, nicht 355 ml)
+    if (!size) {
+      const count = new Map();
+      for (const c of cats) { const seen = new Set(); for (const x of c.list) { if (!x.sk || /^\d+x/.test(x.sk) || seen.has(x.sk) || !kind(x) || fitScore(words, x) < 4) continue; if (bwords.length && !carries(x)) continue; seen.add(x.sk); count.set(x.sk, (count.get(x.sk) || 0) + 1); } }
+      let top = '', n = 1;
+      for (const [k, v] of count) if (v > n) { top = k; n = v; }
+      size = top;
+    }
     const multi = (k) => (/^\d+x/.test(k) ? 1 : 0);
     const rank = (a, b) => (size ? (b.x.sk === size) - (a.x.sk === size) : 0) || (size && multi(size) ? 0 : multi(a.x.sk) - multi(b.x.sk)) || b.f - a.f
       || (a.x.per === b.x.per ? 0 : a.x.per < b.x.per ? -1 : 1) || byFit(a, b);
@@ -275,6 +288,12 @@
       }
       const pick = branded || best;
       if (pick) out.push(Object.assign(pick, { same: !size || pick.x.sk === size, brandOk: !bwords.length || pick === branded }));
+    }
+    // Gibt es das Produkt nirgends einzeln, sondern überall nur in derselben Mehrfachpackung (Milchschnitte 5x28g), dann ist diese Packung gemeint
+    if (size && !multi(size) && out.length && !out.some((o) => o.same)) {
+      const packs = new Set(out.filter((o) => o.brandOk).map((o) => o.x.sk));
+      const only = packs.size === 1 ? Array.from(packs)[0] : '';
+      if (only && only.replace(/^\d+x/, '') === size) for (const o of out) if (o.x.sk === only) { o.same = true; o.pack = only; }
     }
     return out;
   };
@@ -332,15 +351,18 @@
         if (r.preis < min) min = r.preis;
         if (seen.has(k)) continue;
         seen.add(k);
-        const e = per.get(k) || { shop: k, sum: 0, n: 0 };
+        const e = per.get(k) || { shop: k, sum: 0, n: 0, have: [] };
         e.sum += r.preis * l.qty;
         e.n++;
+        e.have.push(l);
         per.set(k, e);
       }
       mix += min * l.qty;
       mixN++;
     }
-    return { total: lines.length, mix: mixN ? { sum: mix, n: mixN } : null, shops: Array.from(per.values()).sort((a, b) => b.n - a.n || a.sum - b.sum) };
+    const names = (list) => list.map((l) => l.name).filter(Boolean);
+    const shops = Array.from(per.values()).map((e) => ({ shop: e.shop, sum: e.sum, n: e.n, missing: names(lines.filter((l) => !e.have.includes(l))) })).sort((a, b) => b.n - a.n || a.sum - b.sum);
+    return { total: lines.length, mix: mixN ? { sum: mix, n: mixN, missing: names(lines.filter((l) => !l.rows.length)) } : null, shops };
   };
   // Entfernung zweier Punkte in Metern (Luftlinie)
   const distance = (a, b) => {
@@ -409,7 +431,7 @@
   let storageOk = true;
   const lsRead = (k, fallback) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v === null ? fallback : v; } catch (e) { return fallback; } };
   const lsWrite = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { storageOk = false; } };
-  const state = { items: [], shop: [], products: {}, prices: null, open: null, live: {}, knownLimit: 6, knownSrc: null, cats: [], tab: null, q: '', view: 'bestand', newId: null, openPrice: null, firstRows: true, firstStage: true };
+  const state = { own: lsRead('kd.ownPrices', {}), items: [], shop: [], products: {}, prices: null, open: null, live: {}, knownLimit: 6, knownSrc: null, cats: [], tab: null, q: '', view: 'bestand', newId: null, openPrice: null, firstRows: true, firstStage: true };
   const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const nowISO = () => new Date().toISOString();
   const saveItems = () => { lsWrite(LS.items, state.items); findBetterPics(); };
@@ -487,6 +509,7 @@
     if (!reportedMemo || reportedMemo.key !== key) reportedMemo = { key, cats: reportedCats(state.open, skip, toISO(addDays(-550))) };
     return reportedMemo.cats;
   }
+  const ownKey = (s) => str(s.ean) || plain(`${s.name} ${s.detail || ''}`);
   function pricesFor(s) {
     const memoKey = `${s.id}|${s.name}|${s.ean || ''}`;
     if (priceMemo.has(memoKey)) return priceMemo.get(memoKey);
@@ -494,12 +517,14 @@
     const shops = (state.prices && state.prices.haendler) || {};
     const ship = (k) => (k && shops[k] ? shops[k].versand : '');
     const has = (k) => k && rows.some((o) => shopKey(o.shop) === k);
+    // 0. Preise, die du selbst im Laden abgelesen und eingetragen hast
+    for (const [k, v] of Object.entries(state.own[ownKey(s)] || {})) if (SHOP_NAMES[k] && typeof v.p === 'number') rows.push({ shop: SHOP_NAMES[k], preis: v.p, note: [`Von dir eingetragen am ${shortDate(v.d)}.`, ship(k)].filter(Boolean).join(' '), quelle: '', src: 'own' });
     // 1. Genau das gewählte Produkt aus einem Sortiment
     const own = s.kat && state.cats.find((c) => c.id === s.kat.h);
     const exact = own ? own.list.find((x) => x.url === s.kat.u) : null;
     const from = (c, x) => (c.reported ? `Gemeldet in ${x.ort || 'einem Laden'} am ${shortDate(x.date)}.`
       : c.aktion ? `Aktion diese Woche${x.statt ? `, statt ${money(x.statt)}` : ''}. Stand ${shortDate(c.stand)}.` : `Sortiment vom ${shortDate(c.stand)}.`);
-    if (exact) rows.push({ shop: own.name, preis: exact.preis, img: exact.img, note: [from(own, exact), ship(shopKey(own.name))].filter(Boolean).join(' '), quelle: exact.url, src: 'kat' });
+    if (exact && !has(shopKey(own.name))) rows.push({ shop: own.name, preis: exact.preis, img: exact.img, note: [from(own, exact), ship(shopKey(own.name))].filter(Boolean).join(' '), quelle: exact.url, src: 'kat' });
     // 2. Für genau diese Artikelnummer im Laden gemeldete Preise
     const ean = str(s.ean), snap = knownOf(ean);
     for (const a of latestPerShop([].concat(snap ? snap.a : [], state.live[ean] || []))) {
@@ -517,7 +542,7 @@
     for (const o of catOffers(state.cats.concat(reportedPool()), q.name, q.size, q.brand)) {
       if (has(shopKey(o.c.name))) continue;
       const what = [o.x.title, catLabel(o.x)].filter(Boolean).join(', ');
-      const label = !o.brandOk ? 'Andere Marke' : !o.same ? 'Andere Packung' : 'Passendstes Produkt';
+      const label = !o.brandOk ? 'Andere Marke' : !o.same ? 'Andere Packung' : o.pack ? 'Packung' : 'Passendstes Produkt';
       rows.push({ shop: o.c.name, preis: o.x.preis, img: o.x.img, other: !o.same || !o.brandOk, note: [`${label}: ${what}. ${from(o.c, o.x)}`, ship(shopKey(o.c.name))].filter(Boolean).join(' '), quelle: o.x.url, src: o.c.reported ? 'gemeldet' : 'kat' });
     }
     rows.sort((a, b) => (a.other ? 1 : 0) - (b.other ? 1 : 0) || a.preis - b.preis || a.shop.localeCompare(b.shop, 'de'));
@@ -904,6 +929,30 @@
     ['Aldi', (q) => `https://www.aldi-suisse.ch/de/suchergebnisse?q=${q}`],
     ['Lidl', (q) => `https://www.lidl.ch/q/de-CH/search?q=${q}`],
   ];
+  // Fehlt ein Preis, kannst du ihn im Laden ablesen und selbst eintragen: er bleibt auf diesem Gerät
+  function ownPriceForm(s) {
+    const f = el('form', 'own');
+    const sel = el('select'); sel.setAttribute('aria-label', 'Laden');
+    for (const [k, n] of Object.entries(SHOP_NAMES)) { const o = el('option', '', n); o.value = k; sel.append(o); }
+    const inp = el('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.placeholder = 'Preis, z. B. 2.95'; inp.setAttribute('aria-label', 'Preis in Franken');
+    const btn = el('button', 'pill is-ink', 'Speichern'); btn.type = 'submit';
+    const mine = () => (state.own[ownKey(s)] || {})[sel.value];
+    const sync = () => { const m = mine(); inp.value = m ? m.p.toFixed(2) : ''; };
+    sel.addEventListener('change', sync);
+    f.append(el('span', 'own-title', 'Preis selbst eintragen'), sel, inp, btn, el('span', 'own-hint', 'Leer speichern löscht deinen Preis für diesen Laden.'));
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = parseFloat(inp.value.replace(',', '.').replace(/[^0-9.]/g, '')), key = ownKey(s);
+      const mineAll = Object.assign({}, state.own[key]);
+      if (inp.value.trim() === '') delete mineAll[sel.value];
+      else if (v > 0 && v < 1000) mineAll[sel.value] = { p: Math.round(v * 100) / 100, d: toISO(today()) };
+      else { inp.focus(); return; }
+      if (Object.keys(mineAll).length) state.own[key] = mineAll; else delete state.own[key];
+      lsWrite('kd.ownPrices', state.own);
+      renderShop();
+    });
+    return f;
+  }
   function offersPanel(s) {
     const box = el('div', 'offers');
     const { rows, entry } = pricesFor(s);
@@ -917,7 +966,7 @@
         a.rel = 'noopener';
         links.append(a);
       }
-      box.append(links);
+      box.append(links, ownPriceForm(s));
       return box;
     }
     const qty = qtyOf(s);
@@ -954,14 +1003,14 @@
       });
       foot.append(document.createTextNode('.'));
     }
-    box.append(foot);
+    box.append(foot, ownPriceForm(s));
     return box;
   }
   /* ---------- Wo einkaufen: online oder in der Nähe ---------- */
   const ONLINE = [['migros', 'Migros Online', 'https://www.migros.ch/de'], ['coop', 'Coop', 'https://www.coop.ch/de/'], ['volg', 'Volg', 'https://www.volgshop.ch/'], ['landi', 'Landi', 'https://www.landi.ch/shop']];
   let lastBasket = null, nearShops = null, nearMe = null, nearMap = null;
   const sumFor = (key) => (lastBasket && key ? lastBasket.shops.find((e) => shopKey(e.shop) === key) : null);
-  const sumText = (key) => { const e = sumFor(key); return e ? `Dein Einkauf: ${money(e.sum)} (${e.n} von ${lastBasket.total} Produkten mit Preis)` : (lastBasket && lastBasket.total ? 'Für deine Liste ist hier kein Preis bekannt.' : ''); };
+  const sumText = (key) => { const e = sumFor(key); return e ? (e.n === lastBasket.total ? `Dein Einkauf: ${money(e.sum)}` : `Dein Einkauf ist hier unvollständig: Preis fehlt für ${e.missing.length} von ${lastBasket.total} Produkten.`) : (lastBasket && lastBasket.total ? 'Für deine Liste ist hier kein Preis bekannt.' : ''); };
   function renderWhere() {
     const shops = (state.prices && state.prices.haendler) || {};
     const box = $('whereOnline');
@@ -1052,26 +1101,27 @@
   $('whereNearBtn').addEventListener('click', () => whereTab(true));
   function renderSum(openItems) {
     const box = $('sum');
-    const b = basket(openItems.map((s) => ({ qty: qtyOf(s), rows: pricesFor(s).rows.filter((o) => !o.other) })));
+    const b = basket(openItems.map((s) => ({ name: s.name, qty: qtyOf(s), rows: pricesFor(s).rows.filter((o) => !o.other) })));
     lastBasket = b;
     renderWhere();
     box.hidden = !b.mix || openItems.length < 2;
     if (box.hidden) return;
     const shops = (state.prices && state.prices.haendler) || {};
-    const of = (n) => n === b.total ? `alle ${b.total} Produkte` : `${n} von ${b.total} Produkten`;
     const rows = $('sumRows');
     rows.replaceChildren();
-    const line = (title, sum, note, best, part) => {
-      const r = el('div', best ? 'offer is-best' : part ? 'offer is-part' : 'offer');
-      r.append(el('span', 'offer-shop', title), el('span', 'offer-price', money(sum)), el('span', 'offer-ship', note));
+    const lack = (list) => `Preis fehlt für: ${list.join(', ')}.`;
+    const line = (title, price, note, cls) => {
+      const r = el('div', cls ? `offer ${cls}` : 'offer');
+      r.append(el('span', 'offer-shop', title), el('span', 'offer-price', price), el('span', 'offer-ship', note));
       rows.append(r);
     };
-    line('Günstigste Mischung', b.mix.sum, `Jedes Produkt dort, wo es am wenigsten kostet. Preise für ${of(b.mix.n)}.`, true);
-    for (const e of b.shops.slice(0, 4)) {
-      const k = shopKey(e.shop);
-      const part = e.n < b.total;
-      line(part ? `Bei ${e.shop}` : `Alles bei ${e.shop}`, e.sum, [`Preise für ${of(e.n)}.`, k && shops[k] ? shops[k].versand : ''].filter(Boolean).join(' '), false, part);
-    }
+    // Eine Summe steht nur dort, wo für jedes Produkt der Liste ein Preis bekannt ist. Sonst steht, was fehlt.
+    const full = b.shops.filter((e) => e.n === b.total), part = b.shops.filter((e) => e.n < b.total);
+    if (b.mix.n === b.total) line('Günstigste Mischung', money(b.mix.sum), 'Jedes Produkt dort, wo es am wenigsten kostet.', 'is-best');
+    else line('Günstigste Mischung', 'unvollständig', `${lack(b.mix.missing)} Die übrigen kosten zusammen ${money(b.mix.sum)}.`, 'is-part');
+    for (const e of full) { const k = shopKey(e.shop); line(`Alles bei ${e.shop}`, money(e.sum), k && shops[k] ? shops[k].versand : '', ''); }
+    for (const e of part.slice(0, 6)) line(`Bei ${e.shop}`, 'unvollständig', `${lack(e.missing)} Bekannt: ${money(e.sum)} für ${e.n} von ${b.total} Produkten.`, 'is-part');
+    if (part.length || b.mix.n < b.total) rows.append(el('p', 'offers-foot', 'Fehlende Preise kannst du beim Produkt unter «Preis selbst eintragen» ergänzen, zum Beispiel vom Regal oder vom Kassenzettel.'));
   }
   function renderShop() {
     priceMemo = new Map();
