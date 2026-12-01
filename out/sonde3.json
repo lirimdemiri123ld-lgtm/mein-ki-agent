@@ -1,0 +1,312 @@
+{
+ "volg": {
+  "children": [
+   "https://www.volgshop.ch/page-sitemap.xml",
+   "https://www.volgshop.ch/product-sitemap1.xml",
+   "https://www.volgshop.ch/product-sitemap2.xml",
+   "https://www.volgshop.ch/product-sitemap3.xml",
+   "https://www.volgshop.ch/product-sitemap4.xml",
+   "https://www.volgshop.ch/product_cat-sitemap.xml",
+   "https://www.volgshop.ch/local-sitemap.xml"
+  ],
+  "counts": {
+   "https://www.volgshop.ch/product-sitemap1.xml": 200,
+   "https://www.volgshop.ch/product-sitemap2.xml": 200,
+   "https://www.volgshop.ch/product-sitemap3.xml": 200,
+   "https://www.volgshop.ch/product-sitemap4.xml": 103
+  },
+  "page": {
+   "status": 200,
+   "ld": [
+    "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"Organization\",\"@id\":\"https://www.volgshop.ch/#organization\",\"name\":\"Volg online Shop\",\"url\":\"https://www.volgshop.ch\",\"logo\":{\"@type\":\"ImageObject\",\"@id\":\"https://www.volgshop.ch/#logo\",\"url\":\"https://www.volgshop.ch/wp-content/uploads/2025/01/logo.svg\",\"contentUrl\":\"https://www.volgshop.ch/wp-content/uploads/2025/01/logo.svg\",\"caption\":\"Volg online Shop\",\"inLanguage\":\"de\",\"width\":\"146\",\"height\":\"74\"}},{\"@type\":\"WebSite\",\"@id\":\"https://www.volgshop.ch/#website\",\"url\":\"https://www.volgshop.ch\",\"name\":\"Volg online Shop\",\"publisher\":{\"@id\":\"https://www.volgshop.ch/#organization\"},\"inLanguage\":\"de\"},{\"@type\":\"ImageObject\",\"@id\":\"https://www.volgshop.ch/wp-content/uploads/2025/06/Mini-Baby-Bel-Netzli-132G.jpg\",\"url\":\"https://www.volgshop.ch/wp-content/uploads/2025/06/Mini-Baby-Bel-Netzli-132G.jpg\",\"width\":\"2048\",\"height\":\"1179\",\"inLanguage\":\"de\"},{\"@type\":\"ItemPage\",\"@id\":\"https://www.volgshop.ch/product/mini-baby-bel-netzli-132g/#webpage\",\"url\":\"https://www.volgshop.ch/product/mini-baby-bel-netzli-132g/\",\"name\":\"Mini Babybel Netzli 132g - Volg online Shop\",\"datePublished\":\"2025-06-27T13:24:38+02:00\",\"dateModified\":\"2026-12-01T03:00:08+02:00\",\"isPartOf\":{\"@id\":\"https://www.volgshop.ch/#website\"},\"primaryImageOfPage\":{\"@id\":\"https://www.volgshop.ch/wp-content/uploads/2025/06/Mini-Baby-Bel-Netzli-132G.jpg\"},\"inLanguage\":\"de\"},{\"@type\":\"Product\",\"name\":\"Mini Babybel Netzli 132g - Volg online Shop\",\"description\":\"Als das Original und der Beliebteste von allen ist der Mini Babybel\\u00ae Original im unverwechselbaren Rot immer f\\u00fcr einen guten, nat\\u00fcrlichen Spass zu haben. Reich an Kalzium.\",\"sku\":\"552122\",\"category\":\"Milchprodukte, Eier &amp; frische Fertiggerichte &gt; K\\u00e4se &amp; Frischk\\u00e4se\",\"mainEntityOfPage\":{\"@id\":\"https://www.volgshop.ch/product/mini-baby-bel-netzli-132g/#webpage\"},\"image\":[{\"@type\":\"ImageObject\",\"url\":\"https://www.volgshop.ch/wp-content/uploads/2025/06/Mini-Baby-Bel-Netzli-132G.jpg\",\"height\":\"1179\",\"width\":\"2048\"}],\"offers\":{\"@type\":\"Offer\",\"price\":\"3.40\",\"priceCurrency\":\"CHF\",\"priceValidUntil\":\"2027-12-31\",\"availability\":\"http://schema.org/InStock\",\"itemCondition\":\"NewCondition\",\"url\":\"https://www.volgshop.ch/product/mini-baby-bel-netzli-132g/\",\"seller\":{\"@type\":\"Organization\",\"@id\":\"https://www.volgshop.ch/\",\"name\":\"Volg online Shop\",\"url\":\"https://www.volgshop.ch\",\"logo\":\"https://www.volgshop.ch/wp-content/uploads/2025/01/logo.svg\"},\"priceSpecification\":{\"price\":\"3.4\",\"p"
+   ],
+   "metas": "<meta property=\"og:locale\" content=\"de_DE\" />\n<meta property=\"og:type\" content=\"product\" />\n<meta property=\"og:title\" content=\"Mini Babybel Netzli 132g - Volg online Shop\" />\n<meta property=\"og:description\" content=\"Als das Original und der Beliebteste von allen ist der Mini Babybel® Original im unverwechselbaren Rot immer für einen guten, natürlichen Spass zu haben.\" />\n<meta property=\"og:url\" content=\"https://www.volgshop.ch/product/mini-baby-bel-netzli-132g/\" />\n<meta property=\"og:site_name\" content=\"Volg online Shop\" />\n<meta property=\"og:updated_time\" content=\"2026-12-01T03:00:08+02:00\" />\n<meta property=\"og:image\" content=\"https://www.volgshop.ch/wp-content/uploads/2025/06/Mini-Baby-Bel-Netzli-132G-1024x590.jpg\" />\n<meta property=\"og:image:secure_url\" content=\"https://www.volgshop.ch/wp-content/uploads/2025/06/Mini-Baby-Bel-Netzli-132G-1024x590.jpg\" />\n<meta property=\"og:image:width\" content=\"1024\" />\n<meta property=\"og:image:height\" content=\"590\" />\n<meta property=\"og:image:alt\" content=\"Mini Babybel Netzli 132g\" />\n<meta property=\"og:image:type\" content=\"image/jpeg\" />\n<meta property=\"product:price:amount\" content=\"3.4\" />\n<meta property=\"product:price:currency\" content=\"CHF\" />\n<meta property=\"product:availability\" content=\"instock\" />\n<meta property=\"product:retailer_item_id\" content=\"552122\" />\n<meta itemprop=\"position\" content=\"1\">",
+   "text": "Mini Babybel Netzli 132g - Volg online Shop Zur Hauptnavigation springen Zum Inhalt springen Zur Fußzeile springen Anmelden Früchte, Gemüse & Salatsaucen Früchte Gemüse Salat Salatsaucen Fleischwaren, Fisch & Fleischalternativen Fisch & Fleisch Wurstwaren & Charcuterie Fleischalternativen Milchprodukte, Eier & frische Fertiggerichte Milch, Rahm & Milchmischgetränke Milch Milchmischgetränke Rahm Jogurt, Quark & Desserts Jogurt & Quark Desserts Käse & Frischkäse Käse & Schmelzkäse Raclette, Fondue & Grillkäse Reibkäse & Mischungen Frischkäse & Weichkäse Mozzarella & Feta Eier, Butter & Margarine Eier Butter & Margarine Frische Fertiggerichte Sandwiches Frischteigwaren Fertiggerichte Fertigsala"
+  }
+ },
+ "ottos": {
+  "children": [
+   "https://api.ottos.ch/medias/Homepage-de-CHF-1123312079945136228.xml?co",
+   "https://api.ottos.ch/medias/Homepage-fr-CHF-9654049344895640392.xml?co",
+   "https://api.ottos.ch/medias/Homepage-it-CHF-15867248987445870688.xml?c",
+   "https://api.ottos.ch/medias/Product-de-CHF-0-1680047215123399147.xml?c",
+   "https://api.ottos.ch/medias/Product-fr-CHF-0-13996637641047376581.xml?",
+   "https://api.ottos.ch/medias/Product-it-CHF-0-17333863134404742961.xml?",
+   "https://api.ottos.ch/medias/Product-de-CHF-1-10630194905514316715.xml?",
+   "https://api.ottos.ch/medias/Product-fr-CHF-1-6292844257338955423.xml?c",
+   "https://api.ottos.ch/medias/Product-it-CHF-1-18161506426281356522.xml?",
+   "https://api.ottos.ch/medias/Product-de-CHF-2-11934614734900774268.xml?",
+   "https://api.ottos.ch/medias/Product-fr-CHF-2-309782165447524485.xml?co",
+   "https://api.ottos.ch/medias/Product-it-CHF-2-3550295386270847242.xml?c",
+   "https://api.ottos.ch/medias/CategoryLanding-de-CHF-1429111632015966945",
+   "https://api.ottos.ch/medias/CategoryLanding-fr-CHF-2802098999222406650",
+   "https://api.ottos.ch/medias/CategoryLanding-it-CHF-1368845920876372158",
+   "https://api.ottos.ch/medias/Category-de-CHF-1573116032140684954.xml?co",
+   "https://api.ottos.ch/medias/Category-fr-CHF-16796597262768091674.xml?c",
+   "https://api.ottos.ch/medias/Category-it-CHF-10302712720307855639.xml?c",
+   "https://api.ottos.ch/medias/Store-de-CHF-9601143891843214276.xml?conte",
+   "https://api.ottos.ch/medias/Store-fr-CHF-3216324075408389280.xml?conte",
+   "https://api.ottos.ch/medias/Store-it-CHF-9432513681119273259.xml?conte",
+   "https://api.ottos.ch/medias/Content-de-CHF-1237507222255279953.xml?con",
+   "https://api.ottos.ch/medias/Content-fr-CHF-6614357598998905672.xml?con",
+   "https://api.ottos.ch/medias/Content-it-CHF-18337939528746257878.xml?co",
+   "https://api.ottos.ch/medias/Custom-de-CHF-16666184768483238368.xml?con",
+   "https://api.ottos.ch/medias/Custom-fr-CHF-11186503019638281368.xml?con",
+   "https://api.ottos.ch/medias/Custom-it-CHF-13776937869250633997.xml?con"
+  ],
+  "food": 8150,
+  "sample": [
+   "https://www.ottos.ch/de/supermarkt-weine/haushalt/waschmittel/calgon-pulver-konzentrierte-power-4in1-80-waschgaenge/p/380736",
+   "https://www.ottos.ch/de/supermarkt-weine/haushalt/geschirrspuelmittel/finish-classic-professional-140-geschirrspueltabs/p/399783",
+   "https://www.ottos.ch/de/supermarkt-weine/getraenke/kaffee/kaffeekapseln/dolce-gusto-incarom-latte-2-x-30-kapseln/p/454522"
+  ],
+  "segs": {
+   "haushalt": 1799,
+   "tiernahrung": 346,
+   "lebensmittel": 2725,
+   "getraenke": 485,
+   "spirituosen": 552,
+   "weine": 1935,
+   "bier": 227,
+   "honoro-vera-tempranillo-75-cl": 1,
+   "wc-ente-nachfueller-eukalyptus-2-x-36-ml": 1,
+   "pom-baer-original-6-x-20-g": 1,
+   "alprose-napolitains-winter-mix-3-kg": 1,
+   "pom-baer-crizzlies-sour-cream-style-150-g": 1,
+   "kambly-crispy-moments-paprika-2-x-100-g": 1,
+   "pom-baer-crizzlies-original-150-g": 1,
+   "pombaer-crizzlies-paprika-150-g": 1,
+   "mulino-bianco-cecille-270-g": 1,
+   "mulino-bianco-spicchi-di-sole-400-g": 1,
+   "mulino-bianco-tarallucci-350g": 1,
+   "mulino-bianco-settembrini-300g": 1,
+   "mulino-bianco-baiocchi-pistacchio-168-g": 1,
+   "mulino-bianco-pannocchie-350-g": 1,
+   "pan-di-stelle-biscorema-168g": 1,
+   "mulino-bianco-galletti-350g": 1,
+   "auto-zubehoer": 54,
+   "sarti-rosa-70-cl": 1,
+   "jp-chenet-rouge-0.0-75-cl-alkoholfrei": 1,
+   "jp-chenet-rose-sparkling-0.0-75-cl-alkoholfrei": 1,
+   "jp-chenet-blanc-0.0-75-cl-alkoholfrei": 1,
+   "jp-chenet-rose-0.0-75-cl-alkoholfrei": 1,
+   "stangen-lager-bier-24-x-50-cl-dose": 1,
+   "miraval-cotes-de-provence-blanc-aoc-75-cl": 1,
+   "hamlet-flake-truffle-milch-200-g": 1,
+   "hamlet-flake-truffle-mix-200-g": 1,
+   "wc-ente-frisches-nachfueller-hibiskus-2-x-36ml": 1,
+   "kambly-crispy-moments-paprika-2-x-130-g": 1
+  },
+  "pages": [
+   {
+    "url": "https://www.ottos.ch/de/supermarkt-weine/haushalt/waschmittel/calgon-pulver-konzentrierte-power-4in1-80-waschgaenge/p/380736",
+    "status": 200,
+    "ld": [
+     "[{\"@context\":\"http://schema.org\",\"@type\":\"Product\",\"sku\":\"380736\",\"name\":\"Calgon Pulver Konzentrierte Power 4in1 80 Waschgänge\",\"offers\":{\"@type\":\"Offer\",\"price\":23.95,\"priceCurrency\":\"CHF\",\"availability\":\"inStock\"},\"image\":\"https://api.ottos.ch/medias/product-overlay-380736-01?context=bWFzdGVyfGltYWdlc3w2NzMwNzB8aW1hZ2UvanBlZ3xhRE5rTDJnM1lpOHpORFl4Tnprek1UUXpNVGsyTmk5d2NtOWtkV04wTFc5MlpYSnNZWGxmTXpnd056TTJYekF4fDc3MTE0ZDkzNjI3OTUzNDEzNzBkOGI4NDVlOGIzN2M4MGM2MjFmMThlYjhmYjE2MjQwNGM0ZDY3M2E2YTA3NmY\"},{\"@context\":\"http://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"item\":{\"@id\":\"https://www.ottos.ch/de\",\"name\":\"Startseite\"}},{\"@type\":\"ListItem\",\"position\":2,\"item\":{\"@id\":\"https://www.ottos.ch/de/supermarkt-weine/c/m_10000\",\"name\":\"Supermarkt &amp; Weine\"}},{\"@type\":\"ListItem\",\"position\":3,\"item\":{\"@id\":\"https://www.ottos.ch/de/supermarkt-weine/haushalt/c/m_10200\",\"name\":\"Haushalt\"}},{\"@type\":\"ListItem\",\"position\":4,\"item\":{\"@id\":\"https://www.ottos.ch/de/supermarkt-weine/haushalt/waschmittel/c/m_10204\",\"name\":\"Waschmittel\"}},{\"@type\":\"ListItem\",\"position\":5,\"item\":{\"@id\":\"https://www.ottos.ch/de/supermarkt-weine/haushalt/waschmittel/calgon-pulver-konzentrierte-power-4in1-80-waschgaenge/p/380736\",\"name\":\"Calgon Pulver Konzentrierte Power 4in1 80 Waschgänge | OTTO’S\"}}]},{},{}]"
+    ],
+    "text": "Sternen 2 von 5 Sternen 3 von 5 Sternen 4 von 5 Sternen 5 von 5 Sternen 1 von 5 Sternen 2 von 5 Sternen 3 von 5 Sternen 4 von 5 Sternen 5 von 5 Sternen 0 Bewertungen | Aktion -57% 80 WG Zurück Weiter CHF 23.95 statt: CHF 56.00 CHF 0.30/Waschgang Verfügbar Verfügbarkeit in Filiale prüfen In den Warenkorb Calgon Pulver Konzentrierte Power 4in1 80 Waschgänge CHF 23.95 statt: CHF 56.00 In den Warenkorb Details Bewertungen Das Calgon Pulver Konzentrierte Power 4in1 sorgt mit konzentrierter Kraft für eine hygienisch saubere Waschmaschine. Das Pulver mit Hygieneschutz schützt vor Kalkablagerungen, Schmutz und schlechten Gerüchen. Marke: Calgon Sicherheitshinweise: Vor Gebrauch das Etikett und die P"
+   },
+   {
+    "url": "https://www.ottos.ch/de/supermarkt-weine/haushalt/geschirrspuelmittel/finish-classic-professional-140-geschirrspueltabs/p/399783",
+    "status": 200,
+    "ld": [
+     "[{\"@context\":\"http://schema.org\",\"@type\":\"Product\",\"sku\":\"399783\",\"name\":\"Finish Classic Professional 140 Geschirrspültabs \",\"offers\":{\"@type\":\"Offer\",\"price\":17.95,\"priceCurrency\":\"CHF\",\"availability\":\"outOfStock\"},\"image\":\"https://api.ottos.ch/medias/product-overlay-399783-01?context=bWFzdGVyfGltYWdlc3w1MjMwMDV8aW1hZ2UvanBlZ3xhRFEzTDJobE5DOHlOemMxTURneE5qQXlNalUxT0M5d2NtOWtkV04wTFc5MlpYSnNZWGxmTXprNU56Z3pYekF4fDI4OTgyYTRiYWU0YWRjMmJlMTI4Mzc0N2Q2MzdkNjQxMmE5MmFhNTVmN2VjNjQzYWEwNDkzNTA5ZjkwMmFmM2M\"},{\"@context\":\"http://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"item\":{\"@id\":\"https://www.ottos.ch/de\",\"name\":\"Startseite\"}},{\"@type\":\"ListItem\",\"position\":2,\"item\":{\"@id\":\"https://www.ottos.ch/de/supermarkt-weine/c/m_10000\",\"name\":\"Supermarkt &amp; Weine\"}},{\"@type\":\"ListItem\",\"position\":3,\"item\":{\"@id\":\"https://www.ottos.ch/de/supermarkt-weine/haushalt/c/m_10200\",\"name\":\"Haushalt\"}},{\"@type\":\"ListItem\",\"position\":4,\"item\":{\"@id\":\"https://www.ottos.ch/de/supermarkt-weine/haushalt/geschirrspuelmittel/c/m_10209\",\"name\":\"Geschirrspülmittel\"}},{\"@type\":\"ListItem\",\"position\":5,\"item\":{\"@id\":\"https://www.ottos.ch/de/supermarkt-weine/haushalt/geschirrspuelmittel/finish-classic-professional-140-geschirrspueltabs/p/399783\",\"name\":\"Finish Classic Professional 140 Geschirrspültabs  | OTTO’S\"}}]},{},{}]"
+    ],
+    "text": "9783 1 von 5 Sternen 2 von 5 Sternen 3 von 5 Sternen 4 von 5 Sternen 5 von 5 Sternen 1 von 5 Sternen 2 von 5 Sternen 3 von 5 Sternen 4 von 5 Sternen 5 von 5 Sternen 0 Bewertungen | -50% Zurück Weiter CHF 17.95 Konkurrenzpreis: CHF 36.45 CHF 0.13/St Nicht verfügbar Verfügbarkeit in Filiale prüfen Nachricht bei Bestand In den Warenkorb Finish Classic Professional 140 Geschirrspültabs CHF 17.95 Konkurrenzpreis: CHF 36.45 In den Warenkorb Details Bewertungen Du möchtest strahlend sauberes Geschirr ohne Mühe? Die Finish Classic Professional Geschirrspültabs sind deine perfekte Wahl. Jede Tablette sorgt für eine kraftvolle Reinigung und entfernt hartnäckige Verschmutzungen wie Eingetrocknetes, Fru"
+   }
+  ]
+ },
+ "farmyWww": {
+  "robots": {
+   "status": 0,
+   "final": "https://www.farmy.ch/robots.txt",
+   "error": "TypeError: fetch failed",
+   "body": ""
+  }
+ },
+ "alfies": {
+  "robots": {
+   "status": 200,
+   "final": "https://www.alfies.ch/robots.txt",
+   "error": "",
+   "body": "User-agent: *\nDisallow: "
+  },
+  "map": {
+   "url": "https://www.alfies.ch/sitemap.xml",
+   "status": 404,
+   "count": 0,
+   "index": false,
+   "sample": []
+  }
+ },
+ "rio": {
+  "robots": {
+   "status": 200,
+   "final": "https://www.rio-getraenke.ch/robots.txt",
+   "error": "",
+   "body": "# As a condition of accessing this website, you agree to abide by the following\n# content signals:\n\n# (a)  If a Content-Signal = yes, you may collect content for the corresponding\n#      use.\n# (b)  If a Content-Signal = no, you may not collect content for the\n#      corresponding use.\n# (c)  If the website operator does not include a Content-Signal for a\n#      corresponding use, the website operator neither grants nor restricts\n#      permission via Content-Signal with respect to the corresponding use.\n\n# The content signals and their meanings are:\n\n# search:   building a search index and providing search results (e.g., returning\n#           hyperlinks and short excerpts from your website's contents). Search does not\n#           include providing AI-generated search summaries.\n# ai-input: inputting content into one or more AI models (e.g., retrieval\n#           augmented generation, gr"
+  },
+  "map": {
+   "url": "https://www.rio-getraenke.ch/sitemap.xml",
+   "status": 403,
+   "count": 0,
+   "index": false,
+   "sample": []
+  }
+ },
+ "landi": {
+  "robots": {
+   "status": 200,
+   "final": "https://www.landi.ch/robots.txt",
+   "error": "",
+   "body": "User-agent: *\r\nDisallow: /login\r\nDisallow: /login?\r\nDisallow: /checkout/delivery/warenkorb\r\nDisallow: /checkout/pickup/warenkorb\r\nDisallow: /checkout/merkzettel\r\nDisallow: /searchresult?query=\r\nDisallow: /fr/searchresult\r\nDisallow: /fr/login\r\nDisallow: /fr/checkout/memo\r\nDisallow: /fr/checkout/pickup/warenkorb\r\nDisallow: /fr/checkout/delivery/warenkorb\r\n\r\nSitemap: https://www.landi.ch/sitemap.xml\r\n\r\n\r\nUser-agent: BLEXBot\r\nDisallow: /\r\n\r\nUser-agent: Barkrowler\r\nDisallow: /\r\n\r\nUser-agent: Optimizer\r\nDisallow: /\r\n\r\nUser-agent: Majestic-12\r\nDisallow: /\r\n\r\nUser-agent: MJ12bot\r\nDisallow: /\r\n\r\nUser-agent: dotbot\r\nDisallow: /\r\n\r\nUser-agent: SeobilityBot\r\nDisallow: /\r\n\r\nUser-agent: SeznamBot\r\nDisallow: /\r\n\r\nUser-agent: Sogou\r\nDisallow: /\r\n\r\nUser-agent: 360Spider\r\nDisallow: /\r\n\r\nUser-agent: Yandex\r\nDisallow: /\r\n\r\nUser-agent: PetBot\r\nDisallow: /\r\n\r\nUser-agent: AmazonBot\r\nDisallow: /\r\n\r\nUser-agent: "
+  },
+  "map": {
+   "status": 200,
+   "count": 13441,
+   "sample": [
+    "https://www.landi.ch/",
+    "https://www.landi.ch/laden",
+    "https://www.landi.ch/laden/aktuell",
+    "https://www.landi.ch/laden/aktuell/themen",
+    "https://www.landi.ch/laden/aktuell/themen/garten-allgemein",
+    "https://www.landi.ch/laden/aktuell/themen/alles-zum-thema-rasen",
+    "https://www.landi.ch/laden/aktuell/themen/pflanzen-blumen-baeume",
+    "https://www.landi.ch/laden/aktuell/themen/gemuese-hochbeet-und-nutzgarten"
+   ],
+   "index": false
+  },
+  "food": 52,
+  "foodSample": [
+   "https://www.landi.ch/laden/aktuell/themen/getraenke-lebensmittel-und-konservieren",
+   "https://www.landi.ch/laden/aktuell/themen/Farmer/farmer-getraenke",
+   "https://www.landi.ch/laden/aktuell/themen/Farmer/farmer-getraenke/Waermende-Getraenke",
+   "https://www.landi.ch/laden/aktuell/themen/getraenke",
+   "https://www.landi.ch/laden/aktuell/themen/getraenke/alkoholfreie-getraenke",
+   "https://www.landi.ch/laden/aktuell/themen/getraenke/bierwissen"
+  ],
+  "pages": [
+   {
+    "url": "https://www.landi.ch/shop/obst-und-getraenkefaesser_120406",
+    "status": 200,
+    "ld": [],
+    "metas": ""
+   },
+   {
+    "url": "https://www.landi.ch/shop/obst-und-getraenkefaesser_120406/flaschenkorken-30-35-mm-2-stueck_74275",
+    "status": 200,
+    "ld": [
+     "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Flaschenkorken 30-35 mm 2 St\\u00FCck\",\"description\":\"Flaschenkorken f\\u00FCr Flaschenh\\u00E4lse mit Durchmesser 30 - 35 mm.\",\"image\":\"https://www.landi.ch/ImageOriginal/Img/product/074/275/74275_flaschenkorken-30-35-mm-2-stueck_74275_0.jpg\",\"offers\":{\"@type\":\"Offer\",\"url\":\"https://www.landi.ch/shop/obst-und-getraenkefaesser_120406/flaschenkorken-30-35-mm-2-stueck_74275\",\"itemCondition\":\"https://schema.org/NewCondition\",\"price\":3.95,\"priceCurrency\":\"CHF\"},\"sku\":\"74275\"}"
+    ],
+    "metas": ""
+   }
+  ]
+ },
+ "denner": {
+  "status": 200,
+  "size": 380845,
+  "ld": 1,
+  "text": "IP-Suisse (4) Suisse Garantie (10) Glutenfrei (2) Rainforest Alliance Cocoa (11) MSC (1) ASC (1) IP-Suisse Mehl (2) Resultate anzeigen Home Aktuelle Aktionen Aktuelle Aktionen Wochenstart-Knaller Bis 02.12.2026 23% 1.75 statt 2.30 Clementinen Spanien, per kg 10% 8.95 statt 9.95 * Spécialités de Gruyères Apéro-Plättli 150 g * Konkurrenzvergleich | Nur in der französischen Schweiz erhältlich 41% 9.90 statt 16.90 * Suttero Tannenberg Schüblig 4 x 105 g * Konkurrenzvergleich | Nur in der deutschen und italienischen Schweiz erhältlich 27% 6.95 statt 9.60 Danone Actimel Joghurtdrink Erdbeere probiotisch, 12 x 100 g 27% 6.95 statt 9.60 Danone Actimel Joghurtdrink Multifrucht probiotisch, 12 x 100 g 27% 6.95 statt 9.60 Danone Actimel Joghurtdrink Erdbeer-Banane probiotisch, 12 x 100 g 30% ab 3 Stück 2.65 statt 3.80 * Hero Original Rösti 500 g * Nicht mit anderen Gutscheinen, Bons und Sonderrabatten kumulierbar. 33% 1.95 statt 2.95 Pane Maggia 360 g 30% 6.50 statt 9.30 Rivella Blau 6 x 50 cl 30% 6.50 statt 9.30 Rivella Gelb 6 x 50 cl 30% 6.50 statt 9.30 Rivella Rot 6 x 50 cl Wochenaktionen 26.11.–02.12.2026 31% 1.95 statt 2.85 IP-SUISSE Kürbis Hokkaido per kg 37% 4.79 statt 7.70 * Black Angus Rindsfilet am Stück, Uruguay/Argentinien, ca. 750 g, per 100 g * Konkurrenzvergleich ½ PREIS 47.40 statt 94.80 * Flasche: 7.90 statt 15.80 * Epicuro 30° Anniversario Puglia IGP 2025 (83) * Konkurrenzvergleich 51% 6.95 statt 14.35 Coca-Cola Classic 6 x 1,5 Liter 51% 6.95 statt 14.35 Coca-Cola Zero 6 x 1,5 Liter 51% 6.95 statt 14.35 Coca-Cola Zero Koffein 6 x 1,5 Liter 32% 1.99 statt 2.95 Baumnüsse Frankreich, 500 g 33% 1.95 statt 2.95 Birnen per kg 24% 2.99 statt 3.95 Cherry-Rispentomaten Herk",
+  "priceCount": 64,
+  "productLinks": [
+   "/de/aktionen/clementinen~p1006041?variant=ffcd055f-43ed-49e3-8484-b69ef2193f04",
+   "/de/aktionen/specialites-de-gruyeres-apero-plaettli~p1101706?variant=e3e3395b-a2b5-4c87-a49a-6ecb0a4bad9e",
+   "/de/aktionen/suttero-tannenberg-schueblig~p1101631?variant=148a5468-4209-42a5-8d6c-34acbc871b2c",
+   "/de/aktionen/danone-actimel-joghurtdrink-erdbeere~p1008141?variant=eadf6080-80de-450f-bf4a-474c68cc147f",
+   "/de/aktionen/danone-actimel-joghurtdrink-multifrucht~p1008142?variant=6597b578-fc32-40bd-8345-831d7e5c47d1",
+   "/de/aktionen/danone-actimel-joghurtdrink-erdbeer-banane~p1103617?variant=15715dac-c9b7-4d45-920b-c2463385f39f"
+  ]
+ },
+ "drinks": {
+  "robots": {
+   "status": 200,
+   "final": "https://www.drinks.ch/robots.txt",
+   "error": "",
+   "body": "# Website Sitemap\nSitemap: https://www.drinks.ch/sitemaps/google_sitemap_1.xml\nSitemap: https://www.drinks.ch/sitemaps/google_sitemap_2.xml\n\n# Crawlers Setup\nUser-agent: *\n# Crawl-delay: 10\nDisallow: */download-pdf/*\n"
+  },
+  "map": {
+   "url": "https://www.drinks.ch/sitemaps/google_sitemap_1.xml",
+   "status": 200,
+   "count": 9076,
+   "index": false,
+   "sample": [
+    "https://www.drinks.ch/de/kraken-black-spiced-70cl-spirituose-auf-rum-basis.html",
+    "https://www.drinks.ch/de/nolet-s-dry-gin-silver-70cl.html",
+    "https://www.drinks.ch/de/taketsuru-pure-malt-whisky-70cl.html",
+    "https://www.drinks.ch/de/tanqueray-rangpur-70cl.html",
+    "https://www.drinks.ch/de/nikka-yoichi-10years-single-malt-whisky-70cl.html",
+    "https://www.drinks.ch/de/abuelo-7-years-rum-70cl.html"
+   ]
+  },
+  "page": {
+   "url": "https://www.drinks.ch/de/the-secret-garden-rose-gin-70cl.html",
+   "status": 200,
+   "ld": [
+    "{\n            \"@context\": \"https://schema.org/\",\n            \"@type\": \"Product\",\n            \"name\": \"The Secret Garden Rose Gin 70cl\",\n            \"image\": [\"https://drinkch.rokka.io/new-composition-300/24bb4a1.jpg\",\"https://drinkch.rokka.io/new-composition-300/o-dpr-2/24bb4a1.jpg\",\"https://drinkch.rokka.io/new-composition-200/24bb4a1.jpg\",\"https://drinkch.rokka.io/new-composition-200/o-dpr-2/24bb4a1.jpg\",\"https://drinkch.rokka.io/new-composition-600/24bb4a1.jpg\",\"https://drinkch.rokka.io/new-composition-600/o-dpr-2/24bb4a1.jpg\",\"https://drinkch.rokka.io/new-composition-1200/24bb4a1.jpg\",\"https://drinkch.rokka.io/new-composition-1200/o-dpr-2/24bb4a1.jpg\"],\n            \"description\": \"&lt;p&gt;Die Secret Garden Distillery am Rande von Edinburgh in den schottischen Lowlands kann einen schon neugierig machen! Schaut man sich auf dem ehemaligen Stück Brachland einmal um, kann man neben eine"
+   ],
+   "metas": "<meta property=\"og:image\" content=\"https://drinkch.rokka.io/new-composition-200/o-dpr-2/24bb4a1.jpg\">\n<meta property=\"og:title\" content=\"The Secret Garden Rose Gin 70cl\">\n<meta property=\"og:description\" content=\"Der Secret Garden Rose Gin wird mit Rosenblättern sowie mit Koriander, Angelikawurzel und Winter-Ampfer als Botanicals aus eigenem Anbau von Hand verfeinert. Seine Aromen reichen von Potpurri bis hin zu Lokum mit Anklängen von braunem Zucker. \">"
+  }
+ },
+ "spar": {
+  "status": 200,
+  "metas": "",
+  "hasPrice": true,
+  "text": "6 Korn Brot Gratis SPAR Mastercard® World Kreditkarte Karriere Franchising Über uns Blog Toggle navigation Aktuelles Angebote SPAR Angebote EUROSPAR SPAR Kundenmagazin Treueaktion Easy Life Jori Frisch aus der Nachbarschaft Superfoods SPAR App Sortiment Trinkgenuss Weinregionen Winzer und Weine Biersortiment Rezeptwelt SPAR Friends SPAR Friends werden SPAR Friends of Wine SPAR Friends of Culture SPAR Friends with Nature SPAR Mastercard World Standorte SPAR Natural Gesunder Genuss in Bio-Qualität SPAR Kernsortiment So gut wie das Beste, einfach günstiger SPAR N˚1 Mit N˚1 täglich clever sparen F"
+ },
+ "coopvitality": {
+  "robots": {
+   "status": 200,
+   "final": "https://www.coopvitality.ch/robots.txt",
+   "error": "",
+   "body": "# Sitemaps\nSitemap: https://www.coopvitality.ch/sitemaps/de/sitemap.xml\nSitemap: https://www.coopvitality.ch/sitemaps/fr/sitemap.xml\nSitemap: https://www.coopvitality.ch/sitemaps/it/sitemap.xml\n\nUser-agent: *\n\n# Paths (clean URLs)\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order-confirmation\nDisallow: /search*\nDisallow: /customer/*\n\n# Do not index pages that are sorted or filtered.\nDisallow: /*?q*\nDisallow: /*?search-score*\nDisallow: /*?brand*\nDisallow: /*?price*\nDisallow: /*?categories*\nDisallow: /*?onSale*\nDisallow: /*?inStockSearch*\n\n# Do not index pages with automatically added param by the Google Merchant Center.\nDisallow: /*?*srsltid\n\nAllow: /*.css$\nAllow: /*.js$"
+  },
+  "map": {
+   "url": "https://www.coopvitality.ch/sitemaps/de/sitemap.xml",
+   "status": 200,
+   "count": 14,
+   "index": true,
+   "sample": [
+    "https://www.coopvitality.ch/sitemaps/de/product-sitemap-de-1.xml",
+    "https://www.coopvitality.ch/sitemaps/de/product-sitemap-de-2.xml",
+    "https://www.coopvitality.ch/sitemaps/de/product-sitemap-de-3.xml",
+    "https://www.coopvitality.ch/sitemaps/de/product-sitemap-de-4.xml",
+    "https://www.coopvitality.ch/sitemaps/de/product-sitemap-de-5.xml",
+    "https://www.coopvitality.ch/sitemaps/de/product-sitemap-de-6.xml"
+   ]
+  },
+  "kid": {
+   "url": "https://www.coopvitality.ch/sitemaps/de/product-sitemap-de-1.xml",
+   "count": 10000,
+   "sample": [
+    "https://www.coopvitality.ch/de/p/efexor-er-kaps-37-5-mg-mit-verlaengerter-wirkstofffreigabe-7-stk-3145124",
+    "https://www.coopvitality.ch/de/p/hairwonder-natural-conditioner-jeden-tag-200-ml-5328780",
+    "https://www.coopvitality.ch/de/p/sn-lachesis-muta-gran-ch-9-4-g-5642909",
+    "https://www.coopvitality.ch/de/p/bort-daumen-handbandage-l-19cm-schwarz-6186862"
+   ]
+  },
+  "page": {
+   "url": "https://www.coopvitality.ch/de/p/eutra-dog-pfotensalbe-tb-75-ml-4765478",
+   "status": 200,
+   "ld": [
+    "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"EUTRA Dog Pfotensalbe\",\"sku\":\"4765478\",\"mpn\":\"4765478\",\"image\":\"https://images.coopvitality.ch/product-images///eutra-dog-pfotensalbe-tb-75-ml-main-004YUZ.jpg\",\"category\":\"Tierpflege\",\"brand\":\"EUTRA\",\"description\":\" Sei es ob Sie nur mit Ihrem Hund spazieren gehen, ihn jagdlich führen, Hundesport wie Agility, Schlittenhunderennen, Hunderennen etc. ausüben, sind die Pfoten ständiger Belastung ausgesetzt. EUTRA® Dog dient der Vorbeugung und Pflege von wunden Stellen, Schrunden und Rissen an den Pfoten und schützt vor thermischen und physischer Beanspruchung und Kälte. Es verbessert die Widerstandsfähigkeit der Pfoten und sorgt für die Geschmeidigkeit der Hornschicht. \",\"offers\":{\"@type\":\"Offer\",\"url\":\"https://www.coopvitality.ch/de/p/eutra-dog-pfotensalbe-tb-75-ml-4765478\",\"price\":\"11.50\",\"priceCurrency\":\"CHF\",\"priceValidUntil\":\"20"
+   ],
+   "metas": ""
+  }
+ },
+ "farmy": {
+  "robots": {
+   "status": 0,
+   "final": "https://farmy.ch/robots.txt",
+   "error": "TypeError: fetch failed",
+   "body": ""
+  }
+ },
+ "brack": {
+  "robots": {
+   "status": 0,
+   "final": "https://www.brack.ch/robots.txt",
+   "error": "TimeoutError: The operation was aborted due to timeout",
+   "body": ""
+  }
+ }
+}
