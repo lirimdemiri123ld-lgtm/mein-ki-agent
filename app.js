@@ -49,6 +49,9 @@
   const money = (n) => `CHF ${Number(n).toFixed(2)}`;
 
   const httpsUrl = (u) => typeof u === 'string' && /^https:\/\//.test(u) ? u : '';
+  // Open Food Facts liefert Fotos in 200 und 400 Pixeln; für den grossen Teller die grössere Fassung
+  const largePic = (u) => /^https:\/\/images\.openfoodfacts\.org\//.test(u) ? u.replace(/\.(100|200)\.jpg$/, '.400.jpg')
+    : /^https:\/\/dm\.emea\.cms\.aldi\.cx\//.test(u) ? u.replace('/scaleWidth/300/', '/scaleWidth/600/') : u;
   // Marke: als Text ("Red Bull, X") oder als Liste von Kennungen ("xx:red-bull")
   const brandOf = (b) => {
     const first = Array.isArray(b) ? String(b[0] || '') : String(b || '').split(',')[0];
@@ -179,6 +182,87 @@
   const fromLive = (items) => (Array.isArray(items) ? items : [])
     .filter((it) => it && it.type === 'PRODUCT' && typeof it.price === 'number' && it.currency === 'CHF' && it.location)
     .map((it) => ({ l: it.location.osm_brand || it.location.osm_name || '', o: it.location.osm_address_city || '', p: it.price, d: it.date, r: it.price_is_discounted ? 1 : 0 }));
+  // Vergleichstext: klein, ohne Akzente, nur Buchstaben und Ziffern
+  const plain = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim();
+  const wordsOf = (v) => plain(v).split(' ').filter(Boolean);
+  // Sortiment eines Händlers für die Suche vorbereiten
+  const prepCat = (id, data) => {
+    if (!data || !Array.isArray(data.produkte)) return null;
+    const ip = str(data.ip), up = str(data.up);
+    const list = [];
+    for (const x of data.produkte) {
+      if (!x || !str(x.n) || typeof x.p !== 'number' || !(x.p > 0)) continue;
+      const img = str(x.i), nw = wordsOf(x.n);
+      list.push({
+        name: str(x.n), brand: str(x.b), size: str(x.m), cat: str(x.k), preis: x.p,
+        img: httpsUrl(/^https:/.test(img) ? img : img ? ip + img : ''), url: httpsUrl(up + str(x.u)),
+        nw, bw: wordsOf(x.b), head: wordsOf(str(x.n).split(',')[0]).pop() || '',
+      });
+    }
+    return { id, name: str(data.haendler) || id, stand: str(data.stand), list };
+  };
+  // Wie gut passt ein Produkt zu den Suchwörtern? 0 = passt nicht. Im Deutschen steht das Hauptwort hinten:
+  // «Vollmilch» ist Milch, «Milchschokolade» nicht. Darum zählt ein Wortende mehr als ein Wortanfang.
+  const fitScore = (words, x) => {
+    let total = 0;
+    for (const w of words) {
+      let best = 0;
+      for (const n of x.nw) {
+        const v = n === w ? 5 : n.endsWith(w) ? 4 : n.startsWith(w) ? 2 : n.includes(w) ? 1 : 0;
+        if (v > best) best = v;
+      }
+      if (best >= 4 && (x.head === w || x.head.endsWith(w))) best += 3;
+      if (x.bw.includes(w) && best < 4) best = 4;
+      if (!best) return 0;
+      total += best;
+    }
+    return total / words.length;
+  };
+  const byFit = (a, b) => b.f - a.f || a.x.nw.length - b.x.nw.length || a.x.preis - b.x.preis || a.x.name.localeCompare(b.x.name, 'de');
+  // Suche über alle Sortimente
+  const catSearch = (cats, term, limit) => {
+    const words = wordsOf(term);
+    if (!words.length) return [];
+    const hits = [];
+    for (const c of cats) for (const x of c.list) { const f = fitScore(words, x); if (f) hits.push({ x, c, f }); }
+    return hits.sort(byFit).slice(0, limit);
+  };
+  // Pro Händler das am besten passende Produkt. Nur Treffer, bei denen jedes Wort als ganzes Wort, Wortende oder Marke passt.
+  const catOffers = (cats, name) => {
+    const words = wordsOf(name);
+    if (!words.length) return [];
+    const out = [];
+    for (const c of cats) {
+      let best = null;
+      for (const x of c.list) { const f = fitScore(words, x); if (f >= 4 && (!best || byFit({ x, f }, best) < 0)) best = { x, c, f }; }
+      if (best) out.push(best);
+    }
+    return out;
+  };
+  const catLabel = (x) => [x.brand && !plain(x.name).includes(plain(x.brand)) ? brandOf(x.brand.toLowerCase()) : '', x.size].filter(Boolean).join(', ');
+  // Was kostet der ganze Einkauf? Pro Händler die Summe der gefundenen Produkte, dazu die günstigste Mischung.
+  const basket = (lines) => {
+    const per = new Map();
+    let mix = 0, mixN = 0;
+    for (const l of lines) {
+      if (!l.rows.length) continue;
+      const seen = new Set();
+      let min = Infinity;
+      for (const r of l.rows) {
+        const k = canonShop(r.shop);
+        if (r.preis < min) min = r.preis;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const e = per.get(k) || { shop: k, sum: 0, n: 0 };
+        e.sum += r.preis * l.qty;
+        e.n++;
+        per.set(k, e);
+      }
+      mix += min * l.qty;
+      mixN++;
+    }
+    return { total: lines.length, mix: mixN ? { sum: mix, n: mixN } : null, shops: Array.from(per.values()).sort((a, b) => b.n - a.n || a.sum - b.sum) };
+  };
   /* LOGIC-END */
 
   const ICON = {
@@ -201,7 +285,7 @@
   let storageOk = true;
   const lsRead = (k, fallback) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v === null ? fallback : v; } catch (e) { return fallback; } };
   const lsWrite = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { storageOk = false; } };
-  const state = { items: [], shop: [], products: {}, prices: null, open: null, live: {}, knownLimit: 6, q: '', view: 'bestand', newId: null, openPrice: null, firstRows: true };
+  const state = { items: [], shop: [], products: {}, prices: null, open: null, live: {}, knownLimit: 6, knownSrc: null, cats: [], tab: null, q: '', view: 'bestand', newId: null, openPrice: null, firstRows: true, firstStage: true };
   const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const nowISO = () => new Date().toISOString();
   const saveItems = () => lsWrite(LS.items, state.items);
@@ -224,6 +308,15 @@
     if (hand && Array.isArray(hand.produkte)) state.prices = hand;
     if (open && open.produkte && typeof open.produkte === 'object') state.open = open;
     if (state.view === 'einkauf') renderShop();
+    // Ganze Sortimente: jede Woche neu geladen
+    for (const id of ['aldi', 'lidl']) {
+      loadJson(`data/katalog-${id}.json`).then((data) => {
+        const cat = prepCat(id, data);
+        if (!cat || !cat.list.length) return;
+        state.cats = state.cats.filter((c) => c.id !== id).concat(cat).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+        if (state.view === 'einkauf') renderShop();
+      });
+    }
   }
   // Aktuelle Meldungen zu einer Artikelnummer direkt bei Open Prices nachfragen
   async function refreshLive(ean) {
@@ -233,40 +326,61 @@
       const r = await fetchJson(`https://prices.openfoodfacts.org/api/v1/prices?product_code=${encodeURIComponent(ean)}&currency=CHF&order_by=-date&size=50`, 9000);
       if (r.ok && r.json && Array.isArray(r.json.items)) {
         state.live[ean] = fromLive(r.json.items);
+        priceMemo.clear();
         if (state.live[ean].length && state.view === 'einkauf') renderShop();
       }
     } catch (e) { delete state.live[ean]; }
   }
   const knownOf = (ean) => (ean && state.open && state.open.produkte && state.open.produkte[ean]) || null;
   // Alle Preise zu einem Listeneintrag: von Hand gepflegte und gemeldete, günstigster zuerst
+  let priceMemo = new Map();
   function pricesFor(s) {
+    const memoKey = `${s.id}|${s.name}|${s.ean || ''}`;
+    if (priceMemo.has(memoKey)) return priceMemo.get(memoKey);
     const rows = [];
-    const entry = priceEntry(state.prices, `${s.name} ${s.detail || ''}`);
     const shops = (state.prices && state.prices.haendler) || {};
-    if (entry) for (const o of offersOf(state.prices, entry)) rows.push({ shop: o.shop, preis: o.preis, note: o.versand, quelle: o.quelle, hand: true });
+    const ship = (k) => (k && shops[k] ? shops[k].versand : '');
+    const has = (k) => k && rows.some((o) => shopKey(o.shop) === k);
+    // 1. Sortimente der Händler: genau das gewählte Produkt, sonst das am besten passende
+    const own = s.kat && state.cats.find((c) => c.id === s.kat.h);
+    const exact = own ? own.list.find((x) => x.url === s.kat.u) : null;
+    if (exact) rows.push({ shop: own.name, preis: exact.preis, note: [`Sortiment vom ${shortDate(own.stand)}.`, ship(own.id)].filter(Boolean).join(' '), quelle: exact.url, src: 'kat' });
+    for (const o of catOffers(state.cats, s.name)) {
+      if (has(o.c.id)) continue;
+      const what = [o.x.name, catLabel(o.x)].filter(Boolean).join(', ');
+      rows.push({ shop: o.c.name, preis: o.x.preis, note: [`Passendstes Produkt: ${what}. Sortiment vom ${shortDate(o.c.stand)}.`, ship(o.c.id)].filter(Boolean).join(' '), quelle: o.x.url, src: 'kat' });
+    }
+    // 2. Von Hand erhobene Preise
+    const entry = priceEntry(state.prices, `${s.name} ${s.detail || ''}`);
+    if (entry) for (const o of offersOf(state.prices, entry)) if (!has(shopKey(o.shop))) rows.push({ shop: o.shop, preis: o.preis, note: o.versand, quelle: o.quelle, src: 'hand' });
+    // 3. Im Laden gemeldete Preise
     const ean = str(s.ean), snap = knownOf(ean);
     for (const a of latestPerShop([].concat(snap ? snap.a : [], state.live[ean] || []))) {
       const k = shopKey(a.l);
-      if (k && rows.some((o) => o.hand && shopKey(o.shop) === k)) continue;
+      if (has(k)) continue;
       const where = `Gemeldet in ${a.o || 'einem Laden'} am ${shortDate(a.d)}${a.r ? ', Aktionspreis' : ''}.`;
-      rows.push({ shop: a.l, preis: a.p, note: [where, k && shops[k] ? shops[k].versand : ''].filter(Boolean).join(' '), quelle: '', hand: false });
+      rows.push({ shop: a.l, preis: a.p, note: [where, ship(k)].filter(Boolean).join(' '), quelle: '', src: 'gemeldet' });
     }
     rows.sort((a, b) => a.preis - b.preis || a.shop.localeCompare(b.shop, 'de'));
-    return { rows, entry };
+    const out = { rows, entry };
+    priceMemo.set(memoKey, out);
+    return out;
   }
 
   /* ---------- Bilder ---------- */
   // Produktfoto, sonst der Anfangsbuchstabe als Monogramm
-  function fillPic(host, it) {
+  function fillPic(host, it, big) {
     host.replaceChildren();
     const mono = () => host.replaceChildren(el('span', 'mono', (String(it.name || '?').trim()[0] || '?').toUpperCase()));
-    if (!httpsUrl(it.img)) { mono(); return; }
+    const small = httpsUrl(it.img);
+    if (!small) { mono(); return; }
+    const large = big ? largePic(small) : small;
     const img = new Image();
     img.alt = '';
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
-    img.addEventListener('error', mono);
-    img.src = it.img;
+    img.addEventListener('error', () => { if (img.src !== small) img.src = small; else mono(); });
+    img.src = large;
     host.append(img);
   }
 
@@ -284,112 +398,149 @@
     $('shopCount').textContent = String(open);
     $('shopCount').hidden = open === 0;
     $('storeNote').hidden = storageOk;
-    if (bestand) { renderStage(); renderRows(); } else { renderShop(); }
+    if (bestand) { renderStage(state.firstStage); state.firstStage = false; renderRows(); } else { renderShop(); }
     state.newId = null;
   }
 
-  /* ---------- Bühne: ein Produkt pro Farbfläche ---------- */
-  let deckWatch = null;
+  /* ---------- Bühne: Produkte liegen wie Teller auf einem Drehteller ---------- */
+  const TABS = [['zuerst', 'Zuerst essen'], ['frisch', 'Frisch'], ['alle', 'Alle']];
+  const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const slides = () => Array.from($('deck').children);
-  function activate(slide) {
-    const all = slides(), i = all.indexOf(slide);
-    if (i < 0) return;
-    all.forEach((s) => s.classList.toggle('is-on', s === slide));
-    Array.from($('dots').children).forEach((d, k) => d.classList.toggle('is-on', k === i));
-    $('prevBtn').disabled = i === 0;
-    $('nextBtn').disabled = i === all.length - 1;
+  const stageMap = new Map();
+  function groupsOf() {
+    const items = sortItems(state.items);
+    return { zuerst: items.filter(isUrgent), frisch: items.filter((it) => !isUrgent(it)), alle: items };
   }
-  function slideOf(o) {
-    const s = el('article', 'slide');
-    s.dataset.tone = o.tone;
-    s.dataset.key = o.key;
-    s.setAttribute('aria-roledescription', 'Folie');
-    s.setAttribute('aria-label', o.label);
-    const mask = el('p', 'count-mask');
-    const word = el('span', 'count', o.word);
-    word.style.setProperty('--len', String(longestWord(o.word)));
-    mask.append(word);
-    const body = el('div', 'slide-body');
-    const text = el('div', 'slide-text');
-    text.append(el('h2', 'slide-name', o.name));
-    if (o.meta) text.append(el('p', 'slide-meta', o.meta));
-    const art = el('div', 'art');
-    art.append(o.art);
-    body.append(text, art);
-    const actions = el('div', 'slide-actions');
-    for (const a of o.actions) {
-      const b = el('button', a.ink ? 'pill is-ink' : 'pill', a.text);
-      b.type = 'button';
-      b.addEventListener('click', a.run);
-      actions.append(b);
+  // Jeder Teller bekommt seine Lage auf dem Bogen: --p = Abstand zur Mitte in Tellerbreiten
+  function paintWheel() {
+    const d = $('deck'), mid = d.scrollLeft + d.clientWidth / 2;
+    let best = null, bestAbs = Infinity;
+    for (const s of d.children) {
+      const w = s.offsetWidth || 1, p = (s.offsetLeft + w / 2 - mid) / w, a = Math.abs(p);
+      s.style.setProperty('--p', p.toFixed(3));
+      s.style.setProperty('--d', Math.min(a, 1.8).toFixed(3));
+      if (a < bestAbs) { bestAbs = a; best = s; }
     }
-    s.append(el('p', 'kicker', o.kicker), mask, body, actions);
+    if (best && !best.classList.contains('is-on')) activate(best);
+  }
+  function centre(slide, smooth) {
+    const d = $('deck');
+    d.scrollTo({ left: slide.offsetLeft - (d.clientWidth - slide.offsetWidth) / 2, behavior: smooth && !calm() ? 'smooth' : 'auto' });
+  }
+  function activate(slide) {
+    slides().forEach((s) => s.classList.toggle('is-on', s === slide));
+    const it = stageMap.get(slide.dataset.key);
+    $('stage').dataset.tone = slide.dataset.tone || 'ok';
+    const cap = $('cap');
+    if (cap.dataset.key !== slide.dataset.key) {
+      cap.dataset.key = slide.dataset.key;
+      cap.classList.remove('is-swap');
+      void cap.offsetWidth;
+      cap.classList.add('is-swap');
+    }
+    const actions = $('capActions');
+    actions.replaceChildren();
+    const act = (text, ink, run) => { const b = el('button', ink ? 'pill is-ink' : 'pill', text); b.type = 'button'; b.addEventListener('click', run); actions.append(b); };
+    if (!it) {
+      $('capChip').hidden = true;
+      $('capName').textContent = 'Halte einen Strichcode vor die Kamera';
+      $('capMeta').textContent = 'Name und Foto kommen automatisch. Du trägst nur das Ablaufdatum ein.';
+      act('Erstes Produkt scannen', true, openScanner);
+      return;
+    }
+    const n = daysLeft(it.mhd);
+    $('capChip').hidden = false;
+    $('capChip').textContent = n === null ? 'Kein Datum' : n < 0 ? `Abgelaufen ${chipOf(n).toLowerCase()}` : n <= 1 ? `Läuft ${chipOf(n).toLowerCase()} ab` : `Noch ${n} Tage`;
+    $('capName').textContent = it.name;
+    $('capMeta').textContent = metaOf(it);
+    act('Aufgebraucht', true, () => useOne(it, false));
+    act('Mehr', false, () => openItem(it));
+  }
+  function plateOf(it, i) {
+    const n = daysLeft(it.mhd);
+    const s = el('button', 'slide');
+    s.type = 'button';
+    s.dataset.key = it.id;
+    s.dataset.tone = toneOf(n);
+    s.style.setProperty('--i', String(i));
+    s.setAttribute('aria-label', `${it.name}, ${relLong(n)}`);
+    const orbit = el('span', 'orbit'), plate = el('span', 'plate');
+    fillPic(plate, it, true);
+    orbit.append(plate);
+    s.append(orbit);
+    s.addEventListener('click', () => { if (s.classList.contains('is-on')) openItem(it); else centre(s, true); });
     return s;
   }
-  function renderStage() {
-    const deck = $('deck');
-    const before = slides(), onNow = before.find((s) => s.classList.contains('is-on'));
-    const keepKey = onNow ? onNow.dataset.key : null;
-    const items = sortItems(state.items);
-    const urgent = items.filter(isUrgent);
-    const list = [];
-    if (!items.length) {
-      list.push(slideOf({
-        key: 'leer', tone: 'ok', label: 'Kühlschrank ist leer', kicker: 'Noch leer', word: 'Scannen',
-        name: 'Halte einen Strichcode vor die Kamera.', meta: 'Name und Foto kommen automatisch. Du trägst nur das Ablaufdatum ein.',
-        art: el('div', 'bars'), actions: [{ text: 'Erstes Produkt scannen', ink: true, run: openScanner }],
-      }));
-    } else if (!urgent.length) {
-      const next = items.find((it) => daysLeft(it.mhd) !== null);
-      const art = el('div', 'photo');
-      if (next) fillPic(art, next);
-      list.push(slideOf({
-        key: 'frisch', tone: 'ok', label: 'Alles frisch', kicker: 'Nichts drängt', word: 'Alles frisch',
-        name: next ? `Als Nächstes: ${next.name}` : 'Kein Produkt hat ein Datum.', meta: next ? relLong(daysLeft(next.mhd)) : '',
-        art: next ? art : el('div', 'bars'), actions: next ? [{ text: 'Ansehen', ink: true, run: () => openItem(next) }] : [{ text: 'Scannen', ink: true, run: openScanner }],
-      }));
+  function renderStage(spin) {
+    const deck = $('deck'), g = groupsOf(), all = g.alle;
+    const onNow = slides().find((s) => s.classList.contains('is-on'));
+    let keepKey = onNow ? onNow.dataset.key : null;
+    // Reiter: der gewählte bleibt, solange er Produkte hat; ein neues Produkt holt seinen Reiter nach vorn
+    const fresh = state.newId ? all.find((it) => it.id === state.newId) : null;
+    let tab = state.tab;
+    if (fresh) { tab = isUrgent(fresh) ? 'zuerst' : 'frisch'; keepKey = fresh.id; spin = true; }
+    if (!tab || !g[tab].length) tab = g.zuerst.length ? 'zuerst' : g.frisch.length ? 'frisch' : 'alle';
+    if (tab !== state.tab) spin = true;
+    state.tab = tab;
+    const u = g.zuerst.length, n = all.length;
+    $('heroSub').textContent = !n ? 'Noch ist nichts drin.'
+      : u ? `${u === 1 ? '1 Produkt solltest' : `${u} Produkte solltest`} du zuerst essen.`
+      : `Nichts drängt. ${n === 1 ? '1 Produkt ist' : `${n} Produkte sind`} frisch.`;
+    const tabs = $('tabs');
+    tabs.hidden = n === 0;
+    tabs.replaceChildren(...TABS.map(([id, text]) => {
+      const b = el('button', 'tab');
+      b.type = 'button';
+      b.append(el('span', '', text), el('span', 'tab-n', String(g[id].length)));
+      b.setAttribute('aria-pressed', String(id === tab));
+      b.disabled = g[id].length === 0;
+      b.addEventListener('click', () => setTab(id));
+      return b;
+    }));
+    stageMap.clear();
+    let list;
+    if (!n) {
+      const s = el('div', 'slide');
+      s.dataset.key = 'leer';
+      s.dataset.tone = 'ok';
+      s.style.setProperty('--i', '0');
+      const orbit = el('span', 'orbit'), plate = el('span', 'plate');
+      plate.append(el('span', 'bars'));
+      orbit.append(plate);
+      s.append(orbit);
+      list = [s];
     } else {
-      urgent.forEach((it, i) => {
-        const n = daysLeft(it.mhd);
-        const art = el('div', 'photo');
-        fillPic(art, it);
-        list.push(slideOf({
-          key: it.id, tone: toneOf(n), label: `${i + 1} von ${urgent.length}: ${it.name}, ${relLong(n)}`,
-          kicker: n < -1 ? `Seit ${-n} Tagen` : n === -1 ? 'Seit gestern' : 'Zuerst essen',
-          word: countWord(n), name: it.name, meta: metaOf(it), art,
-          actions: [{ text: 'Aufgebraucht', ink: true, run: () => useOne(it, false) }, { text: 'Mehr', run: () => openItem(it) }],
-        }));
-      });
+      list = g[tab].map((it, i) => { stageMap.set(it.id, it); return plateOf(it, i); });
     }
-    let idx = Math.max(0, list.findIndex((s) => s.dataset.key === keepKey));
-    if (keepKey !== null && list[idx].dataset.key === keepKey) list[idx].classList.add('is-on');   // gleiche Fläche: ohne erneuten Auftritt
+    deck.classList.remove('is-leaving');
+    deck.classList.toggle('is-spin', !!spin);
     deck.replaceChildren(...list);
-    const dots = $('dots');
-    dots.replaceChildren(...list.map(() => el('i')));
-    $('deckFoot').hidden = list.length < 2;
-    if (deckWatch) deckWatch.disconnect();
-    deckWatch = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting && e.intersectionRatio >= 0.6) activate(e.target); }, { root: deck, threshold: [0.6] });
-    list.forEach((s) => deckWatch.observe(s));
-    if (idx > 0) deck.scrollLeft = idx * deck.clientWidth;
-    const first = list[idx];
-    requestAnimationFrame(() => requestAnimationFrame(() => activate(first)));
+    const target = list.find((s) => s.dataset.key === keepKey) || list[0];
+    $('cap').dataset.key = spin ? '' : target.dataset.key;
+    centre(target, false);
+    activate(target);
+    paintWheel();
   }
-  // Beim Wischen bewegen sich Wort, Text und Foto unterschiedlich schnell
-  let depthRaf = 0;
+  function setTab(id) {
+    if (id === state.tab) return;
+    const go = () => { state.tab = id; renderStage(true); };
+    if (calm()) { go(); return; }
+    $('deck').classList.add('is-leaving');
+    setTimeout(go, 260);
+  }
+  let wheelRaf = 0;
   $('deck').addEventListener('scroll', () => {
-    if (depthRaf) return;
-    depthRaf = requestAnimationFrame(() => {
-      depthRaf = 0;
-      const d = $('deck'), w = d.clientWidth || 1;
-      for (const s of d.children) s.style.setProperty('--p', ((s.offsetLeft - d.scrollLeft) / w).toFixed(3));
-    });
+    if (wheelRaf) return;
+    wheelRaf = requestAnimationFrame(() => { wheelRaf = 0; paintWheel(); });
   }, { passive: true });
-  const stepDeck = (dir) => { const d = $('deck'); d.scrollBy({ left: dir * d.clientWidth, behavior: 'smooth' }); };
-  $('prevBtn').addEventListener('click', () => stepDeck(-1));
-  $('nextBtn').addEventListener('click', () => stepDeck(1));
+  window.addEventListener('resize', () => { const on = slides().find((s) => s.classList.contains('is-on')); if (on && state.view === 'bestand') { centre(on, false); paintWheel(); } });
   $('deck').addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') { e.preventDefault(); stepDeck(1); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); stepDeck(-1); }
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const all = slides(), i = all.findIndex((s) => s.classList.contains('is-on')), next = all[i + (e.key === 'ArrowRight' ? 1 : -1)];
+    if (!next) return;
+    e.preventDefault();
+    centre(next, true);
+    if (next.focus) next.focus({ preventScroll: true });
   });
 
   /* ---------- Liste ---------- */
@@ -493,8 +644,9 @@
     }
     const foot = el('p', 'offers-foot');
     const parts = [];
-    if (rows.some((o) => o.hand)) parts.push(`Von Hand erhoben am ${shortDate(state.prices.stand)}.`);
-    if (rows.some((o) => !o.hand)) parts.push('Gemeldete Preise stammen von Open Prices und gelten für den genannten Laden und Tag.');
+    if (rows.some((o) => o.src === 'kat')) parts.push('Sortimentspreise stammen von den Produktseiten der Händler und werden jede Woche neu geladen.');
+    if (rows.some((o) => o.src === 'hand')) parts.push(`Einzelne Preise von Hand erhoben am ${shortDate(state.prices.stand)}.`);
+    if (rows.some((o) => o.src === 'gemeldet')) parts.push('Gemeldete Preise stammen von Open Prices und gelten für den genannten Laden und Tag.');
     foot.append(document.createTextNode(`${parts.join(' ')} Ohne Gewähr.`));
     const src = rows.filter((o) => o.quelle);
     if (src.length) {
@@ -510,7 +662,29 @@
     box.append(foot);
     return box;
   }
+  function renderSum(openItems) {
+    const box = $('sum');
+    const b = basket(openItems.map((s) => ({ qty: qtyOf(s), rows: pricesFor(s).rows })));
+    box.hidden = !b.mix || openItems.length < 2;
+    if (box.hidden) return;
+    const shops = (state.prices && state.prices.haendler) || {};
+    const of = (n) => n === b.total ? `alle ${b.total} Produkte` : `${n} von ${b.total} Produkten`;
+    const rows = $('sumRows');
+    rows.replaceChildren();
+    const line = (title, sum, note, best, part) => {
+      const r = el('div', best ? 'offer is-best' : part ? 'offer is-part' : 'offer');
+      r.append(el('span', 'offer-shop', title), el('span', 'offer-price', money(sum)), el('span', 'offer-ship', note));
+      rows.append(r);
+    };
+    line('Günstigste Mischung', b.mix.sum, `Jedes Produkt dort, wo es am wenigsten kostet. Preise für ${of(b.mix.n)}.`, true);
+    for (const e of b.shops.slice(0, 4)) {
+      const k = shopKey(e.shop);
+      const part = e.n < b.total;
+      line(part ? `Bei ${e.shop}` : `Alles bei ${e.shop}`, e.sum, [`Preise für ${of(e.n)}.`, k && shops[k] ? shops[k].versand : ''].filter(Boolean).join(' '), false, part);
+    }
+  }
   function renderShop() {
+    priceMemo = new Map();
     const byAge = (a, b) => String(a.createdAt) < String(b.createdAt) ? -1 : 1;
     const openItems = state.shop.filter((x) => !x.done).sort(byAge);
     const done = state.shop.filter((x) => x.done).sort(byAge);
@@ -538,7 +712,7 @@
       li.append(top);
       if (!s.done) {
         const tools = el('div', 'shop-tools');
-        tools.append(stepperOf(() => qtyOf(s), (v) => { s.qty = v; saveShop(); refreshPrice(); }, `Stückzahl ${s.name}`, true));
+        tools.append(stepperOf(() => qtyOf(s), (v) => { s.qty = v; saveShop(); refreshPrice(); renderSum(state.shop.filter((x) => !x.done)); }, `Stückzahl ${s.name}`, true));
         const has = pricesFor(s).rows.length > 0;
         const line = el('button', has ? 'price-line' : 'price-line is-none');
         line.type = 'button';
@@ -566,6 +740,7 @@
     $('shopActions').hidden = !any;
     $('clearDoneBtn').hidden = done.length === 0;
     $('copyBtn').hidden = openItems.length === 0;
+    renderSum(openItems);
     renderKnown();
   }
   // Produkte mit gemeldetem Preis, neuste Meldung zuerst
@@ -587,19 +762,40 @@
     const main = el('span', 'row-main');
     main.append(el('span', 'row-name', x.name));
     if (x.detail) main.append(el('span', 'row-meta', x.detail));
-    main.append(el('span', 'row-meta', `${x.best.l}${x.best.o ? ` ${x.best.o}` : ''}, ${shortDate(x.best.d)}`));
+    main.append(el('span', 'row-meta', x.line || `${x.best.l}${x.best.o ? ` ${x.best.o}` : ''}, ${shortDate(x.best.d)}`));
     row.append(pic, main, el('span', 'tag', money(x.best.p)));
     row.addEventListener('click', onPick);
     return row;
   }
+  // Ein Sortimentsprodukt in der Form, die Zeilen und Einkaufsliste erwarten
+  const catItem = (c, x) => ({ name: x.name, detail: catLabel(x), img: x.img, kat: { h: c.id, u: x.url }, line: [c.name, x.cat].filter(Boolean).join(', '), best: { l: c.name, o: '', d: c.stand, p: x.preis } });
+  const count = (n) => n.toLocaleString('de-CH');
   function renderKnown() {
-    const list = knownList();
-    $('known').hidden = list.length === 0;
-    if (!list.length) return;
-    $('knownTally').textContent = `${list.length} Produkte`;
+    const reported = knownList();
+    const sources = state.cats.map((c) => ({ id: c.id, name: c.name, n: c.list.length }));
+    if (reported.length) sources.push({ id: 'gemeldet', name: 'Gemeldet', n: reported.length });
+    $('known').hidden = sources.length === 0;
+    if (!sources.length) return;
+    if (!sources.some((x) => x.id === state.knownSrc)) state.knownSrc = sources[0].id;
+    const src = sources.find((x) => x.id === state.knownSrc);
+    $('knownTally').textContent = `${count(sources.reduce((m, x) => m + x.n, 0))} Produkte`;
+    $('knownSrc').replaceChildren(...sources.map((x) => {
+      const b = el('button', 'tab');
+      b.type = 'button';
+      b.append(el('span', '', x.name), el('span', 'tab-n', count(x.n)));
+      b.setAttribute('aria-pressed', String(x.id === src.id));
+      b.addEventListener('click', () => { state.knownSrc = x.id; state.knownLimit = 6; renderKnown(); });
+      return b;
+    }));
+    const cat = state.cats.find((c) => c.id === src.id);
+    $('knownHint').textContent = cat
+      ? `Das ganze Sortiment von ${cat.name} mit Preis und Bild, Stand ${shortDate(cat.stand)}. Wird jede Woche neu geladen.`
+      : 'Preise, die Leute in Schweizer Läden fotografiert und gemeldet haben, vor allem bei Migros und Coop.';
+    const list = cat ? cat.list : reported;
     const ul = $('knownRows');
     ul.replaceChildren();
-    for (const x of list.slice(0, state.knownLimit)) {
+    for (const raw of list.slice(0, state.knownLimit)) {
+      const x = cat ? catItem(cat, raw) : raw;
       const li = el('li');
       li.append(knownRow(x, () => { addToShop(x); render(); }));
       ul.append(li);
@@ -618,6 +814,7 @@
       return { id: have.id, bumped: true };
     }
     const row = { id: rid(), name, detail: str(p.detail).slice(0, 80), img: httpsUrl(p.img), ean: str(p.ean), qty: 1, done: false, createdAt: nowISO() };
+    if (p.kat && str(p.kat.h) && httpsUrl(p.kat.u)) row.kat = { h: str(p.kat.h), u: p.kat.u };
     state.shop.push(row);
     saveShop();
     if (!quiet) toast(`${name} steht auf der Liste.`);
@@ -663,14 +860,17 @@
     msg.setAttribute('role', 'status');
     box.append(own, msg);
     const words = term.toLowerCase().split(/\s+/).filter(Boolean);
-    const priced = knownList().filter((x) => words.every((w) => `${x.name} ${x.detail}`.toLowerCase().includes(w))).slice(0, 5);
-    for (const x of priced) box.insertBefore(knownRow(x, () => { addToShop(x); $('findInput').value = ''; box.hidden = true; render(); }), msg);
+    const pick = (x) => () => { addToShop(x); $('findInput').value = ''; box.hidden = true; render(); };
+    const fromCats = catSearch(state.cats, term, 8).map((h) => catItem(h.c, h.x));
+    for (const x of fromCats) box.insertBefore(knownRow(x, pick(x)), msg);
+    const priced = knownList().filter((x) => words.every((w) => `${x.name} ${x.detail}`.toLowerCase().includes(w))).slice(0, fromCats.length ? 3 : 5);
+    for (const x of priced) box.insertBefore(knownRow(x, pick(x)), msg);
     const got = await findProducts(term);
     if (run !== findRun) return;
     const have = new Set(priced.map((x) => x.ean));
     const found = (got || []).filter((p) => !have.has(p.ean));
-    if (got === null && !priced.length) { msg.textContent = 'Die Produktdatenbank antwortet gerade nicht. Du kannst den Artikel trotzdem so hinzufügen.'; return; }
-    if (!found.length && !priced.length) { msg.textContent = 'Kein passendes Produkt gefunden.'; return; }
+    if (got === null && !priced.length && !fromCats.length) { msg.textContent = 'Die Produktdatenbank antwortet gerade nicht. Du kannst den Artikel trotzdem so hinzufügen.'; return; }
+    if (!found.length && !priced.length && !fromCats.length) { msg.textContent = 'Kein passendes Produkt gefunden.'; return; }
     msg.remove();
     for (const p of found) {
       const row = el('button', 'row');

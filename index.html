@@ -10,24 +10,28 @@
 <link rel="icon" href="img/app-192.png">
 <link rel="apple-touch-icon" href="img/app-192.png">
 <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 <div class="app">
   <main>
     <section id="viewBestand" aria-labelledby="title">
-      <div class="stage">
-        <header class="bar">
-          <h1 id="title">Kühlschrank</h1>
-          <button type="button" class="ghost" id="manualBtn">Von Hand</button>
+      <div class="stage" id="stage" data-tone="ok">
+        <button type="button" class="ghost" id="manualBtn">Von Hand</button>
+        <header class="hero">
+          <h1 id="title">Im Kühlschrank</h1>
+          <p class="hero-sub" id="heroSub"></p>
+          <div class="tabs" id="tabs" role="group" aria-label="Welche Produkte zeigen"></div>
         </header>
-        <div class="deck" id="deck" tabindex="0" role="group" aria-roledescription="Karussell" aria-label="Zuerst essen"></div>
-        <div class="deck-foot" id="deckFoot">
-          <div class="dots" id="dots" aria-hidden="true"></div>
-          <div class="deck-nav" id="deckNav">
-            <button type="button" id="prevBtn" aria-label="Vorheriges Produkt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-            <button type="button" id="nextBtn" aria-label="Nächstes Produkt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
-          </div>
+        <div class="wheel">
+          <div class="halo" aria-hidden="true"></div>
+          <div class="deck" id="deck" role="group" aria-roledescription="Karussell" aria-label="Produkte"></div>
+        </div>
+        <div class="cap" id="cap" aria-live="polite">
+          <span class="chip" id="capChip"></span>
+          <h2 id="capName"></h2>
+          <p id="capMeta"></p>
+          <div class="cap-actions" id="capActions"></div>
         </div>
       </div>
       <p class="notice" id="storeNote" hidden>Dieser Browser speichert nichts dauerhaft. Deine Einträge gehen verloren, wenn du die Seite schliesst.</p>
@@ -53,6 +57,10 @@
         <button type="submit" class="pill is-ink" id="findBtn">Suchen</button>
       </form>
       <div class="results" id="results" hidden></div>
+      <section class="sum" id="sum" aria-labelledby="sumTitle" hidden>
+        <h2 id="sumTitle">Was kostet der Einkauf?</h2>
+        <div id="sumRows"></div>
+      </section>
       <ul class="shop" id="shopList"></ul>
       <p class="empty" id="shopEmpty" hidden>Noch nichts auf der Liste. Such oben ein Produkt, oder markier im Kühlschrank etwas als aufgebraucht.</p>
       <div class="actions" id="shopActions" hidden>
@@ -64,13 +72,14 @@
           <h2 id="knownTitle">Mit Preis</h2>
           <span class="tally" id="knownTally"></span>
         </div>
-        <p class="hint">Preise, die Leute in Schweizer Läden fotografiert und gemeldet haben. Tippe ein Produkt an, um es auf die Liste zu setzen.</p>
+        <div class="tabs is-left" id="knownSrc" role="group" aria-label="Quelle der Preise"></div>
+        <p class="hint" id="knownHint"></p>
         <ul class="rows" id="knownRows"></ul>
         <div class="actions"><button type="button" class="pill" id="knownMore">Mehr zeigen</button></div>
       </section>
     </section>
 
-    <p class="credit">Produktdaten und Fotos: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL, CC BY-SA). Deine Einträge bleiben auf diesem Gerät.</p>
+    <p class="credit">Gescannte Produkte und gemeldete Preise: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL, CC BY-SA). Sortiment, Preise und Bilder von Aldi und Lidl: öffentliche Produktseiten der Händler, einmal pro Woche gelesen. Deine Einträge bleiben auf diesem Gerät.</p>
   </main>
 
   <div class="dock">
@@ -208,6 +217,6 @@
   </div>
 </dialog>
 
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

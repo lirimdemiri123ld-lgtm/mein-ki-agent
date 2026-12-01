@@ -17,7 +17,9 @@ Die App läuft ganz im Browser. Alle Einträge bleiben auf dem Gerät (localStor
 | `app.js` | Logik: Scanner, Produktsuche, Bestand, Einkauf, Preise |
 | `data/preise.json` | Von Hand gepflegte Preise je Händler, mit Quelle und Stand |
 | `data/open-prices-ch.json` | Abzug aller in CHF gemeldeten Ladenpreise von Open Prices, pro Artikelnummer |
-| `tools/preise.mjs` | Skript, das diesen Abzug erstellt (läuft als GitHub-Job im Zweig `diag`) |
+| `data/katalog-aldi.json`, `data/katalog-lidl.json` | Sortiment mit Name, Marke, Menge, Preis und Bildadresse |
+| `tools/preise.mjs` | Skript, das den Open-Prices-Abzug erstellt |
+| `tools/katalog.mjs` | Skript, das die Sortimente liest |
 | `vendor/zxing.min.js` | Strichcode-Leser für Browser ohne eingebauten Scanner (ZXing, MIT-Lizenz) |
 | `fonts/` | Fraunces und Figtree (SIL Open Font License) |
 
@@ -31,3 +33,11 @@ Versandangaben stehen einmal pro Händler unter `haendler`. Das Feld `stand` nen
 Produktdaten und Fotos stammen von [Open Food Facts](https://world.openfoodfacts.org) (ODbL, Fotos CC BY-SA).
 Die Produktsuche läuft über `search.openfoodfacts.org`, gemeldete Ladenpreise kommen von [Open Prices](https://prices.openfoodfacts.org) (ODbL).
 2D-Codes nach GS1 (DataMatrix, QR mit Digital Link) werden gelesen; steht ein Ablaufdatum im Code, wird es übernommen.
+
+## Preisdaten: jede Woche neu
+
+Der GitHub-Job `Preise aktualisieren` (Datei `.github/workflows/preise-woche.yml` im Standardzweig) läuft jeden Montag und legt die Dateien unter `data/` neu ab.
+
+- **Aldi und Lidl:** Das Skript liest die Produktseiten, die die Händler in ihrer Sitemap selbst auflisten, und entnimmt Name, Marke, Menge, Preis und Bildadresse. Es hält sich an die `robots.txt` der Händler, stellt eine Anfrage pro Sekunde und bricht ab, sobald ein Händler ablehnt. Die Bilder bleiben beim Händler; die App verlinkt sie nur.
+- **Migros und Coop:** Beide Seiten weisen automatische Abrufe ab. Für sie gibt es nur die Preise, die Leute bei Open Prices gemeldet haben. Ein vollständiges Sortiment braucht eine Vereinbarung mit dem Händler.
+- **Vor einem öffentlichen Start:** Nutzungsbedingungen der Händler und Bildrechte klären.
