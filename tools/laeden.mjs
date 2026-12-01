@@ -22,18 +22,32 @@ for (let runde = 0; runde < 2 && !elements; runde++) {
 }
 if (!elements) { console.error('Kein Kartendienst hat geantwortet. Die alte Ladenliste bleibt stehen.'); process.exit(1); }
 const s = (v) => (typeof v === 'string' ? v.trim().slice(0, 60) : '');
-const rows = [], seen = new Set();
+// Nur Läden für den normalen Lebensmitteleinkauf: kein Grosshandel (nur mit Kundenkarte für Betriebe),
+// keine Kioske und Tankstellenshops, keine Agrarhändler ausser Landi, keine Läden ohne Lebensmittel-Sortiment.
+const KETTEN = [[/^aldi/i, 'Aldi'], [/^lidl/i, 'Lidl'], [/coop\s*pronto/i, 'Coop Pronto'], [/coop\s*to\s*go/i, 'Coop to go'], [/^coop\b/i, 'Coop'], [/denner/i, 'Denner'], [/migrolino/i, 'Migrolino'],
+  [/\bvoi\b/i, 'VOI Migros Partner'], [/migros.?partner/i, 'Migros Partner'], [/migros\s*teo/i, 'Migros teo'], [/outlet/i, 'Migros Outlet'], [/^migros|\bmigros\b/i, 'Migros'], [/^volg/i, 'Volg'], [/^landi\b/i, 'Landi'],
+  [/spar\s*express/i, 'Spar Express'], [/^(euro)?spar\b/i, 'Spar'], [/^avec\b/i, 'avec'], [/^prima\b/i, 'Prima'], [/top\s?shop/i, 'TopShop'], [/manor/i, 'Manor Food'], [/^globus/i, 'Globus'], [/^alnatura/i, 'Alnatura'], [/^m(ü|ue)ller reformhaus/i, 'Müller Reformhaus']];
+const KEIN_EINKAUF = /prodega|transgourmet|aligro|topcc|top cc|growa|cash.?(and|&|\+)?.?carry|\bcc\b|grosshandel|kiosk|chiosco|kiosque|tabac|tabak|\b(bp|shell|eni|avia|agrola|socar|migrol|tamoil|coop mineral|esso|ruedi r(ü|ue)ssel)\b|tankstelle|station.?service|^action$|nestl(é|e)|claro|weltladen|bottega del mondo|magasin du monde|brauchtum|getr(ä|ae)nke|vending|automat|hofladen|selbstbedienung/i;
+const rows = [], seen = new Set(), weg = {};
 for (const e of elements) {
   const t = e.tags || {};
-  if (t.disused || t.abandoned || t['disused:shop']) continue;
+  if (t.disused || t.abandoned || t['disused:shop'] || t.vending || t.wholesale || t.access === 'private' || t.access === 'customers') continue;
   const lat = typeof e.lat === 'number' ? e.lat : e.center && e.center.lat, lon = typeof e.lon === 'number' ? e.lon : e.center && e.center.lon;
-  const name = s(t.name), brand = s(t.brand);
-  if (typeof lat !== 'number' || typeof lon !== 'number' || !(name || brand)) continue;
-  const id = `${(brand || name).toLowerCase()}|${Math.round(lat * 2000)}|${Math.round(lon * 2000)}`;
+  const name = s(t.name), brand = s(t.brand), beides = `${brand} ${name}`.trim();
+  if (typeof lat !== 'number' || typeof lon !== 'number' || !beides) continue;
+  const treffer = KETTEN.find(([re]) => re.test(brand) || re.test(name));
+  const kette = treffer ? treffer[1] : '';
+  const raus = (grund) => { weg[grund] = (weg[grund] || 0) + 1; };
+  if (!kette && KEIN_EINKAUF.test(beides)) { raus('kein Einkaufsladen'); continue; }
+  if (kette === 'TopShop' || (kette && /tankstelle/i.test(name))) { raus('Tankstellenshop'); continue; }
+  if ((t.shop === 'country_store' || t.shop === 'agrarian') && kette !== 'Landi') { raus('Agrarhandel'); continue; }
+  if (t.shop === 'convenience' && !kette && !/laden|lädeli|laedeli|märt|markt|market|épicerie|epicerie|alimentari|negozio|bottega|butia|lebensmittel|konsum|supermar|primo|vis.?à.?vis|bio/i.test(beides)) { raus('kleiner Laden ohne erkennbares Lebensmittel-Sortiment'); continue; }
+  const id = `${(kette || name).toLowerCase()}|${Math.round(lat * 2000)}|${Math.round(lon * 2000)}`;
   if (seen.has(id)) continue;
   seen.add(id);
-  rows.push([Math.round(lat * 1e5) / 1e5, Math.round(lon * 1e5) / 1e5, name, brand === name ? '' : brand, [s(t['addr:street']), s(t['addr:housenumber'])].filter(Boolean).join(' '), s(t['addr:city'])]);
+  rows.push([Math.round(lat * 1e5) / 1e5, Math.round(lon * 1e5) / 1e5, name || kette, kette, [s(t['addr:street']), s(t['addr:housenumber'])].filter(Boolean).join(' '), s(t['addr:city'])]);
 }
+console.log('Aussortiert:', JSON.stringify(weg));
 if (rows.length < 3000) { console.error(`Nur ${rows.length} Läden: das ist zu wenig für die ganze Schweiz. Die alte Liste bleibt stehen.`); process.exit(1); }
 rows.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 fs.mkdirSync(out, { recursive: true });

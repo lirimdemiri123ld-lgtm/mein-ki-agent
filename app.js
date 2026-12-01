@@ -356,11 +356,12 @@
       const t = e.tags || {}, lat = typeof e.lat === 'number' ? e.lat : e.center && e.center.lat, lon = typeof e.lon === 'number' ? e.lon : e.center && e.center.lon;
       const name = str(t.brand) || str(t.name);
       if (!name || typeof lat !== 'number' || typeof lon !== 'number') continue;
-      const key = shopKey(`${t.brand || ''} ${t.name || ''}`), d = distance(me, { lat, lon });
+      // Preise kennt die App nur für die normalen Filialen, nicht für Pronto, Partner, Express und ähnliche Formate
+      const both = `${t.brand || ''} ${t.name || ''}`, key = /pronto|partner|\bvoi\b|to go|teo|outlet|express|migrolino/i.test(both) ? '' : shopKey(both), d = distance(me, { lat, lon });
       const id = `${key || name}|${Math.round(lat * 2000)}|${Math.round(lon * 2000)}`;
       if (seen.has(id)) continue;
       seen.add(id);
-      out.push({ name: key ? SHOP_NAMES[key] : name, label: str(t.name) || name, key, lat, lon, d, addr: [[t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '), t['addr:city']].filter(Boolean).join(', ') });
+      out.push({ name: key ? SHOP_NAMES[key] : name, label: str(t.name) || name, chain: name, key, lat, lon, d, addr: [[t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '), t['addr:city']].filter(Boolean).join(', ') });
     }
     return out.sort((a, b) => a.d - b.d).slice(0, limit);
   };
@@ -952,7 +953,7 @@
       const row = el('div', 'offer');
       const a = el('a', 'route', 'Route');
       a.href = `https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lon}`; a.target = '_blank'; a.rel = 'noopener';
-      row.append(el('span', 'offer-shop', `${i + 1}. ${x.label}`), el('span', 'offer-price', metres(x.d)), el('span', 'offer-ship', [x.addr, sumText(x.key)].filter(Boolean).join('. ')), a);
+      row.append(el('span', 'offer-shop', x.label), el('span', 'offer-price', metres(x.d)), el('span', 'offer-ship', [x.addr, sumText(x.key)].filter(Boolean).join('. ')), a);
       list.append(row);
     });
   }
@@ -970,8 +971,8 @@
       L.marker(pts[0], { icon: L.divIcon({ className: '', html: '<div class="map-pin is-me"></div>', iconSize: [18, 18] }), title: 'Du bist hier' }).addTo(nearMap);
       nearShops.forEach((x, i) => {
         pts.push([x.lat, x.lon]);
-        const pin = el('div', 'map-pin', String(i + 1));
-        L.marker([x.lat, x.lon], { icon: L.divIcon({ className: '', html: pin.outerHTML, iconSize: [30, 30] }), title: x.label }).addTo(nearMap).bindPopup(el('span', '', `${x.label}, ${metres(x.d)}`));
+        const pin = el('div', 'map-tag', x.chain.length > 16 ? `${x.chain.slice(0, 15)}…` : x.chain);
+        L.marker([x.lat, x.lon], { icon: L.divIcon({ className: 'map-tag-at', html: pin.outerHTML, iconSize: [0, 0] }), title: x.label, zIndexOffset: 1000 - i * 10 }).addTo(nearMap).bindPopup(el('span', '', `${x.label}, ${metres(x.d)}`));
       });
       nearMap.fitBounds(pts, { padding: [28, 28], maxZoom: 16 });
     } catch (e) { host.hidden = true; }
