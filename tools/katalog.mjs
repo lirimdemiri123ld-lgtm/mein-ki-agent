@@ -144,7 +144,7 @@ const SHOPS = {
       if (!p) return null;
       // Beschreibung der Seite: «Getränke, Spirituosen, Spirituosen Geschenkartikel. CHF 32.10»
       const cats = meta(html, 'description').split('. CHF')[0].split(',').map((x) => x.trim()).filter(Boolean);
-      return { n: decode(p.name), b: decode(typeof p.brand === 'object' ? p.brand && p.brand.name : p.brand), p: num(offerOf(p).price), i: imageOf(p), k: cats[1] || cats[0] || '', m: '' };
+      return { n: decode(p.name), b: decode(typeof p.brand === 'object' ? p.brand && p.brand.name : p.brand), p: num(offerOf(p).price), i: imageOf(p), k: [cats[1], cats[0]].find((c) => c && c.length <= 45 && !c.includes('.')) || '', m: '' };
     },
   },
   denner: {
@@ -169,6 +169,8 @@ const SHOPS = {
       const price = num(p ? offerOf(p).price : m && m[1]) || num(m && m[1]);
       const img = (p && imageOf(p)) || meta(html, 'og:image');
       const size = decode(p && p.description);
+      // Bei «per 100 g» passt der hinterlegte Preis nicht immer zur Angabe: solche Einträge lieber weglassen
+      if (/per 100 ?g/i.test(size) && price > 15) return { skip: true };
       return { n: title, b: '', p: price, i: /og-image\.png$/.test(img) ? '' : img, k: 'Aktion', m: size.length <= 60 ? size : '', s: m && num(m[1]) === price ? num(m[2]) : null };
     },
   },
@@ -210,7 +212,8 @@ const commonPrefix = (list) => { if (!list.length) return ''; let p = list[0]; f
 
 mkdirSync(OUT, { recursive: true });
 const allowed = await robotsCheck();
-let urls = await shop.urls();
+const ONLY = opt('only', '');
+let urls = ONLY ? ONLY.split(',') : await shop.urls();
 const total = urls.length;
 const blocked = urls.filter((u) => !allowed(u)).length;
 urls = urls.filter(allowed);

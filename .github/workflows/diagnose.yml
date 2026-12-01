@@ -9,14 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Stichprobe aus den neuen Läden
+      - name: Aldi-Seiten ohne erkannte Menge ansehen
         run: |
           rm -rf out && mkdir -p out
-          node tools/katalog.mjs volg --limit 130 --out out || true &
-          node tools/katalog.mjs ottos --limit 40 --out out || true &
-          node tools/katalog.mjs landi --limit 130 --out out || true &
-          node tools/katalog.mjs denner --limit 80 --out out || true &
-          wait
+          node tools/katalog.mjs aldi --limit 6 --debug 6 --out out --only "https://www.aldi-suisse.ch/de/produkt/red-bull-regular-000000000156511002,https://www.aldi-suisse.ch/de/produkt/jacobs-kaffeekapseln-lungo-classico-000000000332911001,https://www.aldi-suisse.ch/de/produkt/daim-minis-000000000000613578,https://www.aldi-suisse.ch/de/produkt/barissimo-fairtrade-bio-espresso-ganze-bohnen-000000000000478208,https://www.aldi-suisse.ch/de/produkt/gourmet-finest-cuisine-premium-hummus-curry-000000000750153002,https://www.aldi-suisse.ch/de/produkt/no-brand-schwedische-gebaeckspezialitaeten-schoko-hafergebaeck-000000000113337003" || true
           ls -la out
       - name: Ergebnis speichern
         run: |
