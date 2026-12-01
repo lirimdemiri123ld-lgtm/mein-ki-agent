@@ -407,6 +407,15 @@
     const ymd = /(?:^|[^\d])(20\d{2})[./\-](\d{2})[./\-](\d{2})(?!\d)/g;
     while ((m = ymd.exec(t))) take(+m[1], +m[2], +m[3]);
     if (!found.length) { const my = /(?:^|[^\d./\-])(\d{1,2})\s?[./\-]\s?(20\d{2})(?!\d)/g; while ((m = my.exec(t))) take(+m[2], +m[1], 0); }
+    // Nur Tag und Monat («14.03.»): das nächste solche Datum, höchstens 10 Monate voraus
+    if (!found.length) {
+      const dm = /(?:^|[^\d./\-])(?:(\d{2})\.(\d{2})\.?|(\d{1,2})\.(\d{1,2})\.)(?![\d.])/g, far = new Date(base);
+      far.setMonth(far.getMonth() + 10); lo.setDate(lo.getDate() + 53);   // höchstens eine Woche zurück
+      while ((m = dm.exec(t))) for (const y of [base.getFullYear(), base.getFullYear() + 1]) {
+        const dd = +(m[1] || m[3]), mm = +(m[2] || m[4]), iso = `${y}-${pad(mm)}-${pad(dd)}`, dt = mm >= 1 && mm <= 12 ? parseISO(iso) : null;
+        if (dt && dt >= lo && dt <= far) { found.push(iso); break; }
+      }
+    }
     return found.sort().pop() || '';
   };
   /* LOGIC-END */
@@ -937,9 +946,17 @@
     const inp = el('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.placeholder = 'Preis, z. B. 2.95'; inp.setAttribute('aria-label', 'Preis in Franken');
     const btn = el('button', 'pill is-ink', 'Speichern'); btn.type = 'submit';
     const mine = () => (state.own[ownKey(s)] || {})[sel.value];
-    const sync = () => { const m = mine(); inp.value = m ? m.p.toFixed(2) : ''; };
+    const look = el('a', 'own-look', '');
+    look.target = '_blank'; look.rel = 'noopener';
+    const sync = () => {
+      const m = mine(); inp.value = m ? m.p.toFixed(2) : '';
+      const shop = SHOPS.find((x) => shopKey(x[0]) === sel.value);
+      look.hidden = !shop;
+      if (shop) { look.textContent = `Preis bei ${shop[0]} nachsehen`; look.href = shop[1](encodeURIComponent(s.name)); }
+    };
     sel.addEventListener('change', sync);
-    f.append(el('span', 'own-title', 'Preis selbst eintragen'), sel, inp, btn, el('span', 'own-hint', 'Leer speichern löscht deinen Preis für diesen Laden.'));
+    sync();
+    f.append(el('span', 'own-title', 'Preis selbst eintragen'), sel, inp, btn, look, el('span', 'own-hint', 'Leer speichern löscht deinen Preis für diesen Laden.'));
     f.addEventListener('submit', (e) => {
       e.preventDefault();
       const v = parseFloat(inp.value.replace(',', '.').replace(/[^0-9.]/g, '')), key = ownKey(s);
@@ -1508,7 +1525,7 @@
         const at = (f) => new URL(`vendor/tess/${f}`, location.href).href;
         if (!window.Tesseract) await loadScript('vendor/tess/tesseract.min.js');
         const w = await window.Tesseract.createWorker('eng', 1, { workerPath: at('worker.min.js'), corePath: at(''), langPath: at(''), gzip: true });
-        await w.setParameters({ tessedit_char_whitelist: '0123456789./-: ', tessedit_pageseg_mode: '11' });
+        await w.setParameters({ tessedit_char_whitelist: '0123456789./-: ', tessedit_pageseg_mode: '6' });
         ocr.worker = w;
         return w;
       })().catch(() => { ocr.failed = true; ocr.loading = null; return null; });
@@ -1519,11 +1536,11 @@
   function dateCrop(video) {
     const vw = video.videoWidth, vh = video.videoHeight;
     if (!vw || !vh) return null;
-    // Das Video füllt den 4:3-Kasten (object-fit: cover); der Rahmen liegt bei 10–90 % der Breite und 26–74 % der Höhe
+    // Das Video füllt den 4:3-Kasten (object-fit: cover). Gelesen wird nur ein schmaler Streifen in der Mitte: weniger Bild, schneller und genauer
     const boxRatio = 4 / 3, vr = vw / vh;
     const visW = vr > boxRatio ? vh * boxRatio : vw, visH = vr > boxRatio ? vh : vw / boxRatio;
-    const sx = (vw - visW) / 2 + visW * 0.1, sy = (vh - visH) / 2 + visH * 0.26, sw = visW * 0.8, sh = visH * 0.48;
-    const c = ocr.canvas, scale = Math.min(2, 1100 / sw);
+    const sx = (vw - visW) / 2 + visW * 0.08, sy = (vh - visH) / 2 + visH * 0.36, sw = visW * 0.84, sh = visH * 0.28;
+    const c = ocr.canvas, scale = Math.min(1.5, 820 / sw);
     c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.filter = 'grayscale(1) contrast(1.6)';
@@ -1534,38 +1551,52 @@
   function startDateScan(parsed) {
     scan.mode = 'date'; scan.pending = parsed; scan.seen = []; scan.reads = 0;
     $('camBox').classList.remove('is-hit');
+    $('camBox').classList.add('is-date');
+    // Aufgedruckte Daten sind klein: wenn die Kamera es kann, doppelt heranzoomen
+    const track = scan.stream && scan.stream.getVideoTracks()[0], caps = track && track.getCapabilities ? track.getCapabilities() : {};
+    if (caps.zoom && caps.zoom.max >= 1.5) track.applyConstraints({ advanced: [{ zoom: Math.min(caps.zoom.max, 2) }] }).catch(() => {});
     $('scanTitle').textContent = 'Ablaufdatum scannen';
     $('typeBtn').hidden = true; $('typeForm').hidden = true;
     $('skipDateBtn').hidden = false;
-    $('scanMsg').textContent = ocr.worker ? 'Strichcode erkannt. Halte jetzt das aufgedruckte Datum in den Rahmen.' : 'Strichcode erkannt. Die Texterkennung wird geladen …';
+    $('scanMsg').textContent = ocr.worker ? 'Strichcode erkannt. Halte jetzt das aufgedruckte Datum in den schmalen Streifen.' : 'Strichcode erkannt. Die Texterkennung wird geladen …';
     scan.active = true;
     tick();
   }
   async function tickDate(v) {
-    const w = await loadOcr();
-    if (scan.mode !== 'date' || !scan.active) return;
-    if (!w) { $('scanMsg').textContent = 'Die Texterkennung liess sich nicht laden. Trag das Datum von Hand ein.'; finishScan(scan.pending, false); return; }
     const crop = dateCrop(v);
     if (!crop) return;
-    let text = '';
-    try { text = (await w.recognize(crop)).data.text; } catch (e) { text = ''; }
+    let iso = '', sure = false;
+    // 1. Texterkennung des Handys, wo der Browser sie anbietet: sie ist am schnellsten
+    if (ocr.native === undefined) { try { ocr.native = 'TextDetector' in window ? new window.TextDetector() : null; } catch (e) { ocr.native = null; } }
+    if (ocr.native) {
+      try { const found = await ocr.native.detect(crop); iso = readDate(found.map((x) => x.rawValue).join(' '), toISO(today())); sure = !!iso; }
+      catch (e) { ocr.native = null; }
+    }
+    // 2. Sonst die mitgelieferte Texterkennung
+    if (!iso) {
+      const w = await loadOcr();
+      if (scan.mode !== 'date' || !scan.active) return;
+      if (!w && !ocr.native) { $('scanMsg').textContent = 'Die Texterkennung liess sich nicht laden. Trag das Datum von Hand ein.'; finishScan(scan.pending, false); return; }
+      if (w) {
+        try { const r = (await w.recognize(crop)).data; iso = readDate(r.text, toISO(today())); sure = !!iso && r.confidence >= 80; } catch (e) { iso = ''; }
+      }
+    }
     if (scan.mode !== 'date' || !scan.active) return;
     scan.reads++;
-    const iso = readDate(text, toISO(today()));
     if (iso) {
-      // Erst wenn dasselbe Datum zweimal gelesen wurde, gilt es: ein einzelner Lesefehler soll kein falsches Datum setzen
-      if (scan.seen.includes(iso)) { finishScan(Object.assign({}, scan.pending, { mhd: iso, art: 'mhd', read: true }), true); return; }
+      // Sicher gelesen gilt sofort. Sonst erst, wenn dasselbe Datum zweimal kam: ein Lesefehler soll kein falsches Datum setzen
+      if (sure || scan.seen.includes(iso)) { finishScan(Object.assign({}, scan.pending, { mhd: iso, art: 'mhd', read: true }), true); return; }
       scan.seen.push(iso);
       if (scan.seen.length > 4) scan.seen.shift();
     }
-    $('scanMsg').textContent = scan.reads < 12 ? 'Halte das aufgedruckte Datum ruhig in den Rahmen.' : 'Ich kann das Datum nicht sicher lesen. Geh näher ran, schalt das Licht ein oder trag es von Hand ein.';
+    $('scanMsg').textContent = scan.reads < 10 ? 'Halte das Datum in den schmalen Streifen, eine Handbreit entfernt.' : 'Ich kann das Datum nicht sicher lesen. Schalt das Licht ein oder trag es von Hand ein.';
   }
   async function tick() {
     if (!scan.active) return;
     const v = $('scanVideo');
     if (scan.mode === 'date') {
       if (v.readyState >= 2 && !scan.busy) { scan.busy = true; try { await tickDate(v); } finally { scan.busy = false; } }
-      if (scan.active && scan.mode === 'date') scan.timer = setTimeout(tick, 150);
+      if (scan.active && scan.mode === 'date') scan.timer = setTimeout(tick, 30);
       return;
     }
     if (v.readyState >= 2 && !scan.busy) {
@@ -1591,7 +1622,7 @@
     clearTimeout(scan.timer);
     if (scan.stream) { for (const t of scan.stream.getTracks()) t.stop(); scan.stream = null; }
     $('scanVideo').srcObject = null;
-    $('camBox').classList.remove('is-hit');
+    $('camBox').classList.remove('is-hit', 'is-date');
     scan.torch = false;
     $('torchBtn').hidden = true;
   }
@@ -1610,6 +1641,7 @@
     $('typeForm').hidden = true;
     $('typeInput').value = '';
     scan.mode = 'code'; scan.pending = null;
+    $('camBox').classList.remove('is-date');
     $('scanTitle').textContent = 'Strichcode scannen';
     $('typeBtn').hidden = false; $('skipDateBtn').hidden = true;
     $('dateScanOn').checked = wantDateScan();

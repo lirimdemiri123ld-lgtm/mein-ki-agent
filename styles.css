@@ -474,3 +474,7 @@ dialog.sheet[open] { animation: rise .5s var(--ease-out); }
 .own-title { grid-column: 1 / -1; font-weight: 600; font-size: 15px; }
 .own-hint { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
 .own select, .own input { min-width: 0; height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; }
+
+.cam.is-date .cam-frame { left: 8%; right: 8%; top: 36%; bottom: 36%; border-radius: 14px; }
+.cam.is-date .cam-frame::after { display: none; }
+.own-look { grid-column: 1 / -1; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: underline; }
