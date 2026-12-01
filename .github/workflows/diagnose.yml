@@ -9,30 +9,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Endpunkte prüfen
+      - name: Regeln der Händler-Seiten lesen (nur robots.txt)
         run: |
-          mkdir -p out
-          O="Origin: https://lirimdemiri123ld-lgtm.github.io"
+          rm -rf out && mkdir -p out
           UA="KuehlschrankApp/0.1 (Prototyp; github.com/lirimdemiri123ld-lgtm/mein-ki-agent)"
-          F="code,product_name,product_name_de,brands,quantity,image_front_small_url,unique_scans_n"
-          probe() {
+          robots() {
             name="$1"; url="$2"
-            curl -sS -m 60 -A "$UA" -H "$O" -D "out/$name.headers" -o "out/$name.body" -w "%{http_code} %{time_total}s %{size_download}B\n" "$url" > "out/$name.status" 2>&1 || true
-            head -c 5000 "out/$name.body" > "out/$name.head" 2>/dev/null || true
-            rm -f "out/$name.body"
-            sleep 7
+            curl -sS -L -m 40 -A "$UA" -o "out/$name.robots.txt" -w "%{http_code} %{url_effective} %{size_download}B\n" "$url" > "out/$name.status" 2>&1 || true
+            head -c 60000 "out/$name.robots.txt" > "out/$name.tmp" 2>/dev/null && mv "out/$name.tmp" "out/$name.robots.txt" || true
+            sleep 3
           }
-          probe sal_sort "https://search.openfoodfacts.org/search?q=milch&langs=de,fr,en&page_size=6&sort_by=-unique_scans_n&fields=$F"
-          probe sal_redbull "https://search.openfoodfacts.org/search?q=red%20bull&langs=de,fr,en&page_size=8&fields=$F"
-          probe sal_vollmilch "https://search.openfoodfacts.org/search?q=vollmilch&langs=de,fr,en&page_size=30&fields=$F"
-          probe prices_redbull "https://prices.openfoodfacts.org/api/v1/prices?product_code=90162602&size=10"
-          node tools/preise.mjs
+          robots migros https://www.migros.ch/robots.txt
+          robots coop https://www.coop.ch/robots.txt
+          robots lidl https://www.lidl.ch/robots.txt
+          robots lidl_sortiment https://sortiment.lidl.ch/robots.txt
+          robots aldi https://www.aldi-suisse.ch/robots.txt
+          robots aldi_now https://www.aldi-now.ch/robots.txt
+          robots denner https://www.denner.ch/robots.txt
           for f in out/*.status; do echo "== $f"; cat "$f"; done
-          grep -i -H "access-control-allow-origin" out/*.headers || true
       - name: Ergebnis speichern
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add out
+          git add -A out
           git commit -m "Diagnose-Ergebnis"
           git push
