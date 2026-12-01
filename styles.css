@@ -174,6 +174,12 @@ main { flex: 1; padding-bottom: 28px; }
 .tabs.is-left { justify-content: flex-start; margin-top: 0; gap: 20px; flex-wrap: wrap; }
 .sum { margin: 6px 0 14px; padding: 16px 18px 8px; border-radius: 24px; background: var(--soft); }
 .offer.is-part .offer-shop, .offer.is-part .offer-price { color: var(--muted); font-weight: 600; }
+.where .tabs { margin-bottom: 4px; }
+.where .hint { margin: 6px 0 10px; }
+.map { height: 260px; margin: 10px 0 6px; border-radius: 18px; overflow: hidden; background: var(--fog); isolation: isolate; }
+.map-pin { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--paper); background: var(--ink); color: var(--paper); display: grid; place-items: center; font: 700 13px/1 var(--font-body, inherit); box-shadow: 0 3px 8px rgb(20 32 27 / .35); }
+.map-pin.is-me { width: 18px; height: 18px; background: #2F6BFF; }
+.offer a.route { color: var(--ink); font-weight: 600; text-decoration: underline; }
 .sum h2 { font: 700 20px/1.2 var(--font-display); letter-spacing: -.01em; margin-bottom: 4px; }
 
 .wheel { position: relative; margin-top: 4px; }

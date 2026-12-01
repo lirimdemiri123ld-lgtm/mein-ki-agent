@@ -342,6 +342,28 @@
     }
     return { total: lines.length, mix: mixN ? { sum: mix, n: mixN } : null, shops: Array.from(per.values()).sort((a, b) => b.n - a.n || a.sum - b.sum) };
   };
+  // Entfernung zweier Punkte in Metern (Luftlinie)
+  const distance = (a, b) => {
+    const R = 6371000, r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+    return Math.round(2 * R * Math.asin(Math.sqrt(h)));
+  };
+  const metres = (m) => (m < 950 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+  // Läden aus der Antwort von OpenStreetMap: Name, Kette, Ort, Entfernung; nächste zuerst
+  const shopsNear = (elements, me, limit) => {
+    const out = [], seen = new Set();
+    for (const e of Array.isArray(elements) ? elements : []) {
+      const t = e.tags || {}, lat = typeof e.lat === 'number' ? e.lat : e.center && e.center.lat, lon = typeof e.lon === 'number' ? e.lon : e.center && e.center.lon;
+      const name = str(t.brand) || str(t.name);
+      if (!name || typeof lat !== 'number' || typeof lon !== 'number') continue;
+      const key = shopKey(`${t.brand || ''} ${t.name || ''}`), d = distance(me, { lat, lon });
+      const id = `${key || name}|${Math.round(lat * 2000)}|${Math.round(lon * 2000)}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push({ name: key ? SHOP_NAMES[key] : name, label: str(t.name) || name, key, lat, lon, d, addr: [[t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '), t['addr:city']].filter(Boolean).join(', ') });
+    }
+    return out.sort((a, b) => a.d - b.d).slice(0, limit);
+  };
   /* LOGIC-END */
 
   const ICON = {
@@ -902,9 +924,97 @@
     box.append(foot);
     return box;
   }
+  /* ---------- Wo einkaufen: online oder in der Nähe ---------- */
+  const ONLINE = [['migros', 'Migros Online', 'https://www.migros.ch/de'], ['coop', 'Coop', 'https://www.coop.ch/de/'], ['volg', 'Volg', 'https://www.volgshop.ch/'], ['landi', 'Landi', 'https://www.landi.ch/shop']];
+  let lastBasket = null, nearShops = null, nearMe = null, nearMap = null;
+  const sumFor = (key) => (lastBasket && key ? lastBasket.shops.find((e) => shopKey(e.shop) === key) : null);
+  const sumText = (key) => { const e = sumFor(key); return e ? `Dein Einkauf: ${money(e.sum)} (${e.n} von ${lastBasket.total} Produkten mit Preis)` : (lastBasket && lastBasket.total ? 'Für deine Liste ist hier kein Preis bekannt.' : ''); };
+  function renderWhere() {
+    const shops = (state.prices && state.prices.haendler) || {};
+    const box = $('whereOnline');
+    box.replaceChildren();
+    for (const [key, name, url] of ONLINE) {
+      const row = el('div', 'offer');
+      const a = el('a', 'route', 'Zum Shop');
+      a.href = url; a.target = '_blank'; a.rel = 'noopener';
+      row.append(el('span', 'offer-shop', name), a, el('span', 'offer-ship', [sumText(key), shops[key] ? shops[key].versand : ''].filter(Boolean).join(' ')));
+      box.append(row);
+    }
+    box.append(el('p', 'offers-foot', 'Aldi, Lidl und Denner verkaufen Lebensmittel nur in der Filiale.'));
+    if (nearShops) paintNear();
+  }
+  function paintNear() {
+    const list = $('nearList');
+    list.replaceChildren();
+    if (!nearShops.length) { $('nearMsg').textContent = 'In 8 km Umkreis habe ich keinen Lebensmittelladen gefunden.'; return; }
+    $('nearMsg').textContent = `${nearShops.length} Läden in deiner Nähe, der nächste zuerst. Entfernung in Luftlinie.`;
+    nearShops.forEach((x, i) => {
+      const row = el('div', 'offer');
+      const a = el('a', 'route', 'Route');
+      a.href = `https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lon}`; a.target = '_blank'; a.rel = 'noopener';
+      row.append(el('span', 'offer-shop', `${i + 1}. ${x.label}`), el('span', 'offer-price', metres(x.d)), el('span', 'offer-ship', [x.addr, sumText(x.key)].filter(Boolean).join('. ')), a);
+      list.append(row);
+    });
+  }
+  const loadOnce = (tag, attrs) => new Promise((ok, bad) => { const n = document.createElement(tag); Object.assign(n, attrs); n.onload = ok; n.onerror = bad; document.head.append(n); });
+  async function showMap() {
+    const host = $('nearMap');
+    host.hidden = false;
+    try {
+      if (!window.L) { await loadOnce('link', { rel: 'stylesheet', href: 'vendor/leaflet.css' }); await loadOnce('script', { src: 'vendor/leaflet.js' }); }
+      const L = window.L;
+      if (nearMap) nearMap.remove();
+      nearMap = L.map(host, { zoomControl: true, attributionControl: true });
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(nearMap);
+      const pts = [[nearMe.lat, nearMe.lon]];
+      L.marker(pts[0], { icon: L.divIcon({ className: '', html: '<div class="map-pin is-me"></div>', iconSize: [18, 18] }), title: 'Du bist hier' }).addTo(nearMap);
+      nearShops.forEach((x, i) => {
+        pts.push([x.lat, x.lon]);
+        const pin = el('div', 'map-pin', String(i + 1));
+        L.marker([x.lat, x.lon], { icon: L.divIcon({ className: '', html: pin.outerHTML, iconSize: [30, 30] }), title: x.label }).addTo(nearMap).bindPopup(el('span', '', `${x.label}, ${metres(x.d)}`));
+      });
+      nearMap.fitBounds(pts, { padding: [28, 28], maxZoom: 16 });
+    } catch (e) { host.hidden = true; }
+  }
+  async function findNear() {
+    const msg = $('nearMsg'), btn = $('nearBtn');
+    if (!navigator.geolocation) { msg.textContent = 'Dieser Browser gibt keinen Standort her.'; return; }
+    btn.disabled = true;
+    msg.textContent = 'Ich frage deinen Standort ab …';
+    let pos;
+    try { pos = await new Promise((ok, bad) => navigator.geolocation.getCurrentPosition(ok, bad, { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 })); }
+    catch (e) { btn.disabled = false; msg.textContent = e && e.code === 1 ? 'Ohne deine Zustimmung zeige ich keine Läden in der Nähe. Du kannst den Standort in den Einstellungen des Browsers für diese Seite erlauben.' : 'Der Standort liess sich nicht bestimmen. Versuch es draussen oder mit WLAN noch einmal.'; return; }
+    // Auf rund 100 Meter gerundet: genau genug für Läden, ungenauer als deine Adresse
+    nearMe = { lat: Math.round(pos.coords.latitude * 1000) / 1000, lon: Math.round(pos.coords.longitude * 1000) / 1000 };
+    msg.textContent = 'Ich suche Läden in der Nähe …';
+    let found = null;
+    for (const radius of [3000, 8000]) {
+      const q = `[out:json][timeout:20];nwr["shop"~"^(supermarket|convenience|country_store|agrarian)$"](around:${radius},${nearMe.lat},${nearMe.lon});out center tags 150;`;
+      try {
+        const r = await fetchJson(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`, 25000);
+        if (r.ok && r.json) { found = shopsNear(r.json.elements, nearMe, 12); if (found.length >= 3) break; }
+      } catch (e) { /* nächster Versuch */ }
+    }
+    btn.disabled = false;
+    if (!found) { msg.textContent = 'Der Kartendienst antwortet gerade nicht. Versuch es in einer Minute noch einmal.'; return; }
+    nearShops = found;
+    btn.textContent = 'Standort neu abfragen';
+    paintNear();
+    if (found.length) showMap();
+  }
+  $('nearBtn').addEventListener('click', findNear);
+  const whereTab = (near) => {
+    $('whereOnlineBtn').setAttribute('aria-pressed', String(!near)); $('whereNearBtn').setAttribute('aria-pressed', String(near));
+    $('whereOnline').hidden = near; $('whereNear').hidden = !near;
+    if (near && nearMap) setTimeout(() => nearMap.invalidateSize(), 50);
+  };
+  $('whereOnlineBtn').addEventListener('click', () => whereTab(false));
+  $('whereNearBtn').addEventListener('click', () => whereTab(true));
   function renderSum(openItems) {
     const box = $('sum');
     const b = basket(openItems.map((s) => ({ qty: qtyOf(s), rows: pricesFor(s).rows.filter((o) => !o.other) })));
+    lastBasket = b;
+    renderWhere();
     box.hidden = !b.mix || openItems.length < 2;
     if (box.hidden) return;
     const shops = (state.prices && state.prices.haendler) || {};
