@@ -164,7 +164,24 @@ class MainActivity : Activity() {
         box.addView(button("Akku: Jarvis nicht einschränken") {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
         })
-        section(box, "5  Profi-Stimme (Microsoft Azure)")
+        section(box, "5  ElevenLabs-Stimme")
+        box.addView(hint("API-Schlüssel (elevenlabs.io → Developers → API Keys) und Stimmen-ID (Voice Library → Stimme → «ID kopieren»; Stimme vorher zu «My Voices» hinzufügen). Ist das Guthaben aufgebraucht, nimmt Jarvis automatisch die Handy-Stimme."))
+        val elKey = EditText(this).apply { hint = "ElevenLabs API-Schlüssel"; setText(Prefs.elKey(this@MainActivity)); setSingleLine() }
+        val elVoice = EditText(this).apply { hint = "Stimmen-ID (z. B. von Felix Serenitas)"; setText(Prefs.elVoice(this@MainActivity)); setSingleLine() }
+        box.addView(elKey); box.addView(elVoice)
+        box.addView(button("Speichern und Probe anhören") {
+            Prefs.setEleven(this, elKey.text.toString(), elVoice.text.toString())
+            if (!ElevenVoice.configured(this)) { toast("Schlüssel und Stimmen-ID nötig."); return@button }
+            toast("Hole Probe von ElevenLabs …")
+            Thread {
+                try {
+                    val f = ElevenVoice.synth(this, "Guten Morgen Lirim, hast du gut geschlafen? Heute wird es sonnig.", file = "probe_el.mp3")
+                    runOnUiThread { try { AzureVoice.play(f) {} } catch (e: Exception) { toast("Abspielen fehlgeschlagen: ${e.message}") } }
+                } catch (e: Exception) { runOnUiThread { toast(e.message ?: "Fehler") } }
+            }.start()
+        })
+
+        section(box, "6  Profi-Stimme (Microsoft Azure)")
         box.addView(hint("Natürliche Cloud-Stimme. Schlüssel 1 und Region aus dem Azure-Portal (Speech-Dienste → Schlüssel und Endpunkt) einfügen. Ohne Internet nimmt Jarvis automatisch die Handy-Stimme."))
         val azKey = EditText(this).apply { hint = "Schlüssel 1"; setText(Prefs.azureKey(this@MainActivity)); setSingleLine() }
         val azRegion = EditText(this).apply { hint = "Region, z. B. switzerlandnorth"; setText(Prefs.azureRegion(this@MainActivity)); setSingleLine() }

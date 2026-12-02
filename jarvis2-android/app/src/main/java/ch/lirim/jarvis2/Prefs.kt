@@ -62,4 +62,11 @@ object Prefs {
     fun setAzure(c: Context, key: String, region: String, voice: String) = p(c).edit()
         .putString("az_key", key.trim()).putString("az_region", region.trim().lowercase().replace(" ", ""))
         .putString("az_voice", voice.trim()).apply()
+
+    // ------------------------------------------------------------------ ElevenLabs-Stimme
+
+    fun elKey(c: Context): String = p(c).getString("el_key", "") ?: ""
+    fun elVoice(c: Context): String = p(c).getString("el_voice", "") ?: ""
+    fun setEleven(c: Context, key: String, voiceId: String) =
+        p(c).edit().putString("el_key", key.trim()).putString("el_voice", voiceId.trim()).apply()
 }

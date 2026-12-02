@@ -79,10 +79,16 @@ class BriefingActivity : Activity(), TextToSpeech.OnInitListener {
         Thread {
             val t = try { Briefing.textToSpeak(this) } catch (e: Exception) { "Guten Morgen Lirim. Das Briefing konnte nicht geladen werden." }
             // Profi-Stimme aus der Cloud vorbereiten (falls eingerichtet); sonst Handy-Stimme
-            if (AzureVoice.configured(this)) {
-                try { azureFile = AzureVoice.synth(this, t) }
-                catch (e: Exception) { azureFailed = true; ActionLog.add("Azure-Stimme: ${e.message} – nehme Handy-Stimme") }
+            // Reihenfolge: ElevenLabs → Azure → Handy-Stimme
+            if (ElevenVoice.configured(this)) {
+                try { azureFile = ElevenVoice.synth(this, t) }
+                catch (e: Exception) { ActionLog.add("ElevenLabs: ${e.message}") }
             }
+            if (azureFile == null && AzureVoice.configured(this)) {
+                try { azureFile = AzureVoice.synth(this, t) }
+                catch (e: Exception) { ActionLog.add("Azure-Stimme: ${e.message}") }
+            }
+            if (azureFile == null) azureFailed = true
             main.post { text = t; body.text = t; speak() }
         }.start()
     }
@@ -104,7 +110,7 @@ class BriefingActivity : Activity(), TextToSpeech.OnInitListener {
             main.postDelayed({ try { player = AzureVoice.play(f) {} } catch (e: Exception) { azureFile = null; speak() } }, 700)
             return
         }
-        if (AzureVoice.configured(this) && !azureFailed) return // Cloud-Stimme wird noch geladen
+        if ((AzureVoice.configured(this) || ElevenVoice.configured(this)) && !azureFailed) return // Cloud-Stimme wird noch geladen
         val e = tts ?: return
         if (!ttsReady) return
         e.stop()
