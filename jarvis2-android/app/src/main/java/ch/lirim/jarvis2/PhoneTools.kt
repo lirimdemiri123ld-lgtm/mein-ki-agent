@@ -171,6 +171,20 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                 NotificationListener.asText(args.int("anzahl", 15).coerceIn(1, 60)) +
                     if (!NotificationListener.hasAccess(ctx)) "\n(Hinweis: Benachrichtigungszugriff ist nicht erteilt – Lirim muss ihn in Jarvis 2.0 erlauben.)" else ""
             )
+            "verlauf_abfragen" -> verlauf(args)
+            "offene_unterhaltungen" -> offene(args.int("tage", 3).coerceIn(1, 60))
+            "kalender_lesen" -> ToolResult(DayInfo.eventsText(ctx, args.int("tage", 1), args.bool("ab_morgen")))
+            "briefing_speichern" -> {
+                val t = args.str("text").trim()
+                if (t.length < 20) ToolResult("Text fehlt oder ist zu kurz.", isError = true)
+                else { Store.get(ctx).saveBriefing(t); Briefing.schedule(ctx); ToolResult("Briefing gespeichert (${t.length} Zeichen). ${Briefing.nextText(ctx)}") }
+            }
+            "briefing_status" -> {
+                val b = Store.get(ctx).briefing()
+                ToolResult("Zeiten: Mo–Fr ${Prefs.briefWerktag(ctx).ifBlank { "aus" }}, Sa ${Prefs.briefSamstag(ctx).ifBlank { "aus" }}, " +
+                    "So ${Prefs.briefSonntag(ctx).ifBlank { "aus" }}.\n${Briefing.nextText(ctx)}\n" +
+                    (if (b == null) "Noch kein Briefing gespeichert." else "Zuletzt gespeichert ${Store.t(b.first)}:\n${b.second}"))
+            }
             "wecker_stellen" -> {
                 ctx.startActivity(Intent(AlarmClock.ACTION_SET_ALARM)
                     .putExtra(AlarmClock.EXTRA_HOUR, args.int("stunde"))
