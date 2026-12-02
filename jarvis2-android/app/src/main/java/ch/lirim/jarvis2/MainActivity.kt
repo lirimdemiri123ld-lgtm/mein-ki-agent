@@ -164,6 +164,8 @@ class MainActivity : Activity() {
         box.addView(button("Akku: Jarvis nicht einschränken") {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
         })
+        box.addView(button("Stimme wählen (mit Hörprobe)") { pickVoice() })
+        box.addView(hint("Klingt die Stimme roboterhaft? Installiere im Play Store «Sprachausgabe von Google» (Speech Services by Google). Danach hier eine Stimme mit «sehr natürlich» wählen."))
         box.addView(button("Briefing jetzt testen", secondary = true) {
             startActivity(Intent(this, BriefingActivity::class.java))
         })
@@ -248,6 +250,36 @@ class MainActivity : Activity() {
             setTextColor(dark)
             setPadding(0, dp(22), 0, dp(6))
         })
+    }
+
+    private var voiceTts: android.speech.tts.TextToSpeech? = null
+
+    /** Zeigt alle deutschen Stimmen; Antippen = Hörprobe, «Übernehmen» = speichern. */
+    private fun pickVoice() {
+        voiceTts?.shutdown()
+        var t: android.speech.tts.TextToSpeech? = null
+        t = Voice.create(this) { status ->
+            val e = t ?: return@create
+            if (status != android.speech.tts.TextToSpeech.SUCCESS) { toast("Sprachausgabe nicht verfügbar."); return@create }
+            e.language = java.util.Locale.GERMAN
+            val list = Voice.germanVoices(e)
+            if (list.isEmpty()) { toast("Keine deutsche Stimme gefunden. Bitte «Sprachausgabe von Google» installieren."); return@create }
+            runOnUiThread {
+                var chosen = list.indexOfFirst { it.name == Prefs.voice(this) }.coerceAtLeast(0)
+                AlertDialog.Builder(this)
+                    .setTitle("Stimme wählen" + if (!Voice.hasGoogle(this)) " (Google-Sprachausgabe fehlt)" else "")
+                    .setSingleChoiceItems(list.map { Voice.label(it) }.toTypedArray(), chosen) { _, i ->
+                        chosen = i
+                        e.voice = list[i]
+                        e.speak("Guten Morgen Lirim, hast du gut geschlafen? Heute wird es sonnig, und um neun hast du einen Termin.",
+                            android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "probe")
+                    }
+                    .setPositiveButton("Übernehmen") { _, _ -> Prefs.setVoice(this, list[chosen].name); toast("Stimme gespeichert."); e.shutdown() }
+                    .setNegativeButton("Abbrechen") { _, _ -> e.shutdown() }
+                    .show()
+            }
+        }
+        voiceTts = t
     }
 
     private fun timeField(h: String, v: String) = EditText(this).apply {

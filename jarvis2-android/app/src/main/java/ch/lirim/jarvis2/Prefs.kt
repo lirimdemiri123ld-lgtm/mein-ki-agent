@@ -45,4 +45,8 @@ object Prefs {
     fun setBriefTimes(c: Context, werktag: String, samstag: String, sonntag: String) =
         p(c).edit().putString("b_werktag", werktag.trim()).putString("b_samstag", samstag.trim())
             .putString("b_sonntag", sonntag.trim()).apply()
+
+    /** Gewählte Vorlesestimme (Name aus TextToSpeech.voices) – leer = automatisch die beste. */
+    fun voice(c: Context): String = p(c).getString("voice", "") ?: ""
+    fun setVoice(c: Context, v: String) = p(c).edit().putString("voice", v).apply()
 }

@@ -72,7 +72,7 @@ class BriefingActivity : Activity(), TextToSpeech.OnInitListener {
         setContentView(box)
 
         getSystemService(NotificationManager::class.java).cancel(Briefing.NOTIF_ID)
-        tts = TextToSpeech(this, this)
+        tts = Voice.create(this, this)
         Thread {
             val t = try { Briefing.textToSpeak(this) } catch (e: Exception) { "Guten Morgen Lirim. Das Briefing konnte nicht geladen werden." }
             main.post { text = t; body.text = t; speak() }
@@ -82,11 +82,8 @@ class BriefingActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         val e = tts ?: return
         if (status != TextToSpeech.SUCCESS) return
-        val ch = Locale("de", "CH")
-        val ok = e.isLanguageAvailable(ch) >= TextToSpeech.LANG_AVAILABLE
-        e.language = if (ok) ch else Locale.GERMAN
+        Voice.apply(this, e)
         e.setAudioAttributes(Briefing.ALARM_AUDIO)
-        e.setSpeechRate(0.95f)
         ttsReady = true
         speak()
     }
