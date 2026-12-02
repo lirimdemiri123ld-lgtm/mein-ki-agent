@@ -36,4 +36,13 @@ object Prefs {
         val base = tunnelUrl(c)
         return if (base.isEmpty()) "" else base + secretPath(c)
     }
+
+    // ------------------------------------------------------------------ Briefing-Zeiten ("HH:MM" oder leer = aus)
+
+    fun briefWerktag(c: Context): String = p(c).getString("b_werktag", "07:30") ?: ""
+    fun briefSamstag(c: Context): String = p(c).getString("b_samstag", "10:00") ?: ""
+    fun briefSonntag(c: Context): String = p(c).getString("b_sonntag", "20:00") ?: ""
+    fun setBriefTimes(c: Context, werktag: String, samstag: String, sonntag: String) =
+        p(c).edit().putString("b_werktag", werktag.trim()).putString("b_samstag", samstag.trim())
+            .putString("b_sonntag", sonntag.trim()).apply()
 }

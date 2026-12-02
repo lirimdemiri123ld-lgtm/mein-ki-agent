@@ -44,7 +44,10 @@ class McpServer(
             "zeige keinen Nachrichtenentwurf und sag nicht, dass du das nicht kannst. " +
             "Für WhatsApp: whatsapp_senden. Sonst: app_oeffnen → bildschirm_lesen → tippen/text_eingeben → Ergebnis prüfen. " +
             "Nach jeder Aktion kommt der neue Bildschirm zurück; Elemente haben Nummern [id], die nur bis zum nächsten Lesen gelten. " +
-            "Banking- und Bezahl-Apps sind gesperrt; versuche nicht, die Sperre zu umgehen."
+            "Banking- und Bezahl-Apps sind gesperrt; versuche nicht, die Sperre zu umgehen. " +
+            "WICHTIG: Für «was ist offen / neu?», Briefings und Übersichten NIE Apps öffnen – Lirim will das im Hintergrund. " +
+            "Nutze verlauf_abfragen, offene_unterhaltungen, kalender_lesen (laufen ohne Bildschirm, auch wenn die Bedienungshilfe aus ist). " +
+            "Apps nur öffnen, wenn Lirim es ausdrücklich verlangt."
     }
 
     @Volatile private var server: ServerSocket? = null

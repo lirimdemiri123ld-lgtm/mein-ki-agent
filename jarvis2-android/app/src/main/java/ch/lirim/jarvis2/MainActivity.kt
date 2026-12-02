@@ -34,6 +34,9 @@ class MainActivity : Activity() {
     private lateinit var tunnel: EditText
     private lateinit var pause: Switch
     private lateinit var log: TextView
+    private lateinit var bWerk: EditText
+    private lateinit var bSa: EditText
+    private lateinit var bSo: EditText
 
     companion object {
         const val TUNNEL_CMD = "pkg install -y cloudflared && cloudflared tunnel --url http://127.0.0.1:${Prefs.PORT}"
@@ -139,6 +142,37 @@ class MainActivity : Activity() {
         })
         box.addView(hint("Der Link enthält einen geheimen Schlüssel. Teile ihn mit niemandem."))
 
+        section(box, "4  Briefing-Wecker")
+        box.addView(hint("Jarvis weckt dich und liest dein Briefing vor (privat und beruflich getrennt). Zeit als HH:MM, leer = aus."))
+        bWerk = timeField("Mo–Fr", Prefs.briefWerktag(this)); box.addView(row("Mo–Fr", bWerk))
+        bSa = timeField("Samstag", Prefs.briefSamstag(this)); box.addView(row("Samstag", bSa))
+        bSo = timeField("Sonntag", Prefs.briefSonntag(this)); box.addView(row("Sonntag", bSo))
+        box.addView(button("Zeiten speichern") {
+            val ok = listOf(bWerk, bSa, bSo).all { it.text.isBlank() || Regex("^\\d{1,2}[:.]\\d{2}$").matches(it.text.trim()) }
+            if (!ok) toast("Bitte als HH:MM eingeben, z. B. 07:30 – oder leer lassen.")
+            else {
+                Prefs.setBriefTimes(this, bWerk.text.toString(), bSa.text.toString(), bSo.text.toString())
+                Briefing.schedule(this); refresh(); toast(Briefing.nextText(this))
+            }
+        })
+        box.addView(button("Kalender & Mitteilungen erlauben") {
+            requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.POST_NOTIFICATIONS), 2)
+        })
+        if (android.os.Build.VERSION.SDK_INT >= 34) box.addView(button("Wecker auf Sperrbildschirm erlauben") {
+            startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:$packageName")))
+        })
+        box.addView(button("Akku: Jarvis nicht einschränken") {
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
+        })
+        box.addView(button("Briefing jetzt testen", secondary = true) {
+            startActivity(Intent(this, BriefingActivity::class.java))
+        })
+        box.addView(hint("Mitgeschrieben werden nur: WhatsApp, SMS, Gmail, Outlook, Teams, Schul-App, myHelsana, mySWICA, My Swisscom, MySalt, Post, My Citroën, Reminder, Kalender. Nur Text, nichts wird gelöscht."))
+
+        section(box, "TWINT & Bezahlen")
+        box.addView(hint("TWINT und Banking-Apps laufen nicht, solange die Jarvis-Bedienungshilfe an ist. Wisch das Schnellmenü ganz herunter → Stift (Bearbeiten) → Schalter «Jarvis» hinzufügen. " +
+            "Vor TWINT antippen = aus, danach antippen = Einstellungen öffnen und wieder einschalten. Mitschreiben und Briefing laufen auch dann weiter; nach 15 Min. erinnert Jarvis dich."))
+
         section(box, "Kontrolle")
         pause = Switch(this).apply {
             text = "Jarvis 2.0 pausieren (Claude kann nichts tun)"
@@ -170,7 +204,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         ActionLog.listener = { refresh() }
-        JarvisService.instance?.startMcp()
+        McpHub.ensure(this); Briefing.schedule(this)
         refresh()
     }
 
@@ -181,7 +215,7 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val svc = JarvisService.instance
-        val server = svc?.mcp?.running == true
+        val server = McpHub.running
         fun mark(ok: Boolean) = if (ok) "✅" else "⚪"
         val lines = listOf(
             "${mark(svc != null)} Bedienungshilfe ${if (svc != null) "eingeschaltet" else "aus – unter 1 einschalten"}",
@@ -189,7 +223,9 @@ class MainActivity : Activity() {
             "${mark(Prefs.tunnelUrl(this).isNotEmpty())} Tunnel-Adresse ${if (Prefs.tunnelUrl(this).isNotEmpty()) "gespeichert" else "fehlt – unter 2"}",
             "${mark(Contacts.canRead(this))} Kontakte",
             "${mark(ContactPhoto.canWrite(this) && ContactPhoto.canReadImages(this))} Kontaktbilder ändern (Fotos + Kontakte)",
-            "${mark(NotificationListener.hasAccess(this))} Benachrichtigungen",
+            "${mark(NotificationListener.hasAccess(this))} Benachrichtigungen (Mitschreiben: ${try { Store.get(this).count() } catch (_: Exception) { 0 }} gespeichert)",
+            "${mark(DayInfo.canReadCalendar(this))} Kalender",
+            "⏰ ${Briefing.nextText(this)}",
             if (Prefs.paused(this)) "⏸ PAUSIERT – Claude kann nichts tun" else "▶ Bereit für Aufträge von Claude",
         )
         status.text = lines.joinToString("\n")
@@ -212,6 +248,21 @@ class MainActivity : Activity() {
             setTextColor(dark)
             setPadding(0, dp(22), 0, dp(6))
         })
+    }
+
+    private fun timeField(h: String, v: String) = EditText(this).apply {
+        hint = h; setText(v); setSingleLine(); inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+    }
+
+    private fun row(label: String, field: EditText) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(TextView(this@MainActivity).apply {
+            text = label; textSize = 15f; setTextColor(dark)
+            layoutParams = LinearLayout.LayoutParams(dp(110), LinearLayout.LayoutParams.WRAP_CONTENT)
+        })
+        addView(field)
     }
 
     private fun hint(t: String) = TextView(this).apply {

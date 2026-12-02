@@ -1,5 +1,6 @@
 package ch.lirim.jarvis2
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.AlarmClock
@@ -8,7 +9,16 @@ import android.provider.AlarmClock
  * Die Werkzeuge, die Claude über MCP auf dem Handy aufrufen kann.
  * Jarvis 2.0 denkt nicht selbst – es führt nur aus, was Claude schickt.
  */
-class PhoneTools(private val svc: JarvisService) : ToolHost {
+class PhoneTools(private val ctx: Context) : ToolHost {
+
+    companion object {
+        const val ACC_OFF = "Die Bedienungshilfe von Jarvis ist gerade AUS (Lirim schaltet sie z. B. für TWINT aus). " +
+            "Bildschirm-Aktionen gehen nicht – Lesen (nachrichten_lesen, verlauf_abfragen, offene_unterhaltungen, kalender_lesen) " +
+            "und briefing_speichern funktionieren weiterhin. Sag Lirim, er soll den Schalter «Jarvis» im Schnellmenü antippen."
+    }
+
+    /** Die Bedienungshilfe – nur für Bildschirm-Aktionen nötig. */
+    private val svc: JarvisService get() = JarvisService.instance ?: throw IllegalStateException(ACC_OFF)
 
     override fun log(line: String) = ActionLog.add(line)
 
@@ -71,6 +81,23 @@ class PhoneTools(private val svc: JarvisService) : ToolHost {
             mapOf("wen" to p("string", "Kontaktname oder Nummer")), listOf("wen")),
         tool("nachrichten_lesen", "Benachrichtigungen lesen", "Liest die neuesten Benachrichtigungen (WhatsApp, E-Mail, SMS, andere Apps) mit Absender und Text.",
             mapOf("anzahl" to p("integer", "Wie viele, Standard 15")), readOnly = true),
+        tool("verlauf_abfragen", "Verlauf abfragen", "Liest den DAUERHAFT mitgeschriebenen Verlauf (ohne eine App zu öffnen, läuft im Hintergrund): " +
+            "WhatsApp, SMS, Gmail, Outlook, Teams, Schul-App, myHelsana, mySWICA, My Swisscom, MySalt, Post, My Citroën, Reminder, Kalender-Hinweise. " +
+            "Jede Zeile hat Bereich privat/beruflich. Für Briefings und «was ist offen?» IMMER dieses Werkzeug statt WhatsApp zu öffnen.",
+            mapOf("stunden" to p("integer", "Wie weit zurück, Standard 24, max. 2000"),
+                "bereich" to en("privat, beruflich oder alle", "alle", "privat", "beruflich"),
+                "app" to p("string", "Optional: nur diese App, z. B. 'WhatsApp', 'Teams', 'Swisscom'"),
+                "max" to p("integer", "Maximale Anzahl Zeilen, Standard 150")), readOnly = true),
+        tool("offene_unterhaltungen", "Offene Unterhaltungen", "Chats (WhatsApp, SMS, Teams), in denen jemand geschrieben hat und Lirim seither NICHT geantwortet hat – " +
+            "getrennt nach privat/beruflich, mit letzter Nachricht. «gelesen» heisst: Chat geöffnet, aber keine Antwort erkannt. Läuft im Hintergrund.",
+            mapOf("tage" to p("integer", "Wie weit zurück, Standard 3")), readOnly = true),
+        tool("kalender_lesen", "Kalender lesen", "Liest die Termine aus dem Handy-Kalender (Samsung/Google und alles, was dort synchronisiert ist).",
+            mapOf("tage" to p("integer", "Anzahl Tage ab heute, Standard 1"), "ab_morgen" to p("boolean", "true = ab morgen statt ab heute")), readOnly = true),
+        tool("briefing_speichern", "Briefing speichern", "Speichert den Text, den Jarvis beim nächsten Briefing-Wecker (Mo–Fr 07:30, Sa 10:00, So 20:00) VORLIEST. " +
+            "Gesprochene Sprache, KEIN Markdown, keine Aufzählungszeichen, keine Emojis, keine Links. Beginnt mit «Guten Morgen Lirim, hast du gut geschlafen?» " +
+            "(Sonntagabend: «Guten Abend Lirim …» mit Wochenvorschau). Zuerst Privat, dann Beruflich. Etwa 1,5 bis 3 Minuten Sprechzeit.",
+            mapOf("text" to p("string", "Der vorzulesende Text")), listOf("text")),
+        tool("briefing_status", "Briefing-Status", "Zeigt die Briefing-Zeiten, den nächsten Termin und das zuletzt gespeicherte Briefing.", readOnly = true),
         tool("wecker_stellen", "Wecker stellen", "Stellt einen Wecker.",
             mapOf("stunde" to p("integer", "0–23"), "minute" to p("integer", "0–59"), "beschriftung" to p("string", "optional")),
             listOf("stunde", "minute")),
@@ -86,15 +113,17 @@ class PhoneTools(private val svc: JarvisService) : ToolHost {
         "text_eingeben", "scrollen", "wischen", "taste", "warten")
 
     override fun call(name: String, args: JMap): ToolResult {
-        if (Prefs.paused(svc)) return ToolResult("Jarvis 2.0 ist pausiert. Lirim kann es in der App wieder einschalten.", isError = true)
+        if (Prefs.paused(ctx)) return ToolResult("Jarvis 2.0 ist pausiert. Lirim kann es in der App wieder einschalten.", isError = true)
+        if (name in screenTools && JarvisService.instance == null) return ToolResult(ACC_OFF, isError = true)
+        if (name == "whatsapp_senden" && JarvisService.instance == null) return ToolResult(ACC_OFF, isError = true)
         if (name in screenTools && name != "taste") {
             val fg = svc.foregroundPackage()
-            if (Safety.blocked(fg)) return ToolResult(Safety.reason(Apps.labelFor(svc, fg)), isError = true)
+            if (Safety.blocked(fg)) return ToolResult(Safety.reason(Apps.labelFor(ctx, fg)), isError = true)
         }
         return when (name) {
-            "apps_auflisten" -> ToolResult(Apps.list(svc))
+            "apps_auflisten" -> ToolResult(Apps.list(ctx))
             "app_oeffnen" -> {
-                val msg = Apps.open(svc, args.str("name"))
+                val msg = Apps.open(ctx, args.str("name"))
                 if (msg.startsWith("App ") && msg.endsWith("geöffnet.")) after(msg, 2000) else ToolResult(msg, isError = true)
             }
             "bildschirm_lesen" -> ToolResult(svc.readScreen())
@@ -131,19 +160,19 @@ class PhoneTools(private val svc: JarvisService) : ToolHost {
                 after("Gewartet.", 0)
             }
             "url_oeffnen" -> {
-                svc.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(args.str("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(args.str("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 after("Link geöffnet.", 2000)
             }
-            "kontakt_suchen" -> ToolResult(Contacts.describe(svc, args.str("name")))
+            "kontakt_suchen" -> ToolResult(Contacts.describe(ctx, args.str("name")))
             "whatsapp_senden" -> whatsapp(args.str("an"), args.str("text"), args.bool("senden", true))
             "kontaktbild_setzen" -> contactPhoto(args.str("kontakt"), args.str("ordner"), args.bool("nur_zeigen"))
-            "anrufen" -> ToolResult(Contacts.call(svc, args.str("wen")))
+            "anrufen" -> ToolResult(Contacts.call(ctx, args.str("wen")))
             "nachrichten_lesen" -> ToolResult(
                 NotificationListener.asText(args.int("anzahl", 15).coerceIn(1, 60)) +
-                    if (!NotificationListener.hasAccess(svc)) "\n(Hinweis: Benachrichtigungszugriff ist nicht erteilt – Lirim muss ihn in Jarvis 2.0 erlauben.)" else ""
+                    if (!NotificationListener.hasAccess(ctx)) "\n(Hinweis: Benachrichtigungszugriff ist nicht erteilt – Lirim muss ihn in Jarvis 2.0 erlauben.)" else ""
             )
             "wecker_stellen" -> {
-                svc.startActivity(Intent(AlarmClock.ACTION_SET_ALARM)
+                ctx.startActivity(Intent(AlarmClock.ACTION_SET_ALARM)
                     .putExtra(AlarmClock.EXTRA_HOUR, args.int("stunde"))
                     .putExtra(AlarmClock.EXTRA_MINUTES, args.int("minute"))
                     .putExtra(AlarmClock.EXTRA_MESSAGE, args.str("beschriftung", "Jarvis"))
@@ -152,7 +181,7 @@ class PhoneTools(private val svc: JarvisService) : ToolHost {
                 ToolResult("Wecker auf %02d:%02d gestellt.".format(args.int("stunde"), args.int("minute")))
             }
             "timer_stellen" -> {
-                svc.startActivity(Intent(AlarmClock.ACTION_SET_TIMER)
+                ctx.startActivity(Intent(AlarmClock.ACTION_SET_TIMER)
                     .putExtra(AlarmClock.EXTRA_LENGTH, args.int("sekunden"))
                     .putExtra(AlarmClock.EXTRA_MESSAGE, args.str("beschriftung", "Jarvis"))
                     .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
@@ -163,43 +192,77 @@ class PhoneTools(private val svc: JarvisService) : ToolHost {
         }
     }
 
+    private fun verlauf(args: JMap): ToolResult {
+        val h = args.int("stunden", 24).coerceIn(1, 2000)
+        val bereich = args.str("bereich", "alle").ifBlank { "alle" }
+        val app = args.str("app").takeIf { it.isNotBlank() && it != "null" }
+        val store = Store.get(ctx)
+        val list = store.since(System.currentTimeMillis() - h * 3_600_000L, bereich, app, args.int("max", 150).coerceIn(1, 500))
+        val head = "Mitgeschriebener Verlauf der letzten $h Stunden (${if (bereich == "alle") "privat + beruflich" else bereich}" +
+            (if (app != null) ", App: $app" else "") + "), neueste zuerst. Insgesamt gespeichert: ${store.count()}." +
+            (if (!NotificationListener.hasAccess(ctx)) "\nACHTUNG: Benachrichtigungszugriff fehlt – es wird nichts mitgeschrieben." else "")
+        if (list.isEmpty()) return ToolResult("$head\nKeine Einträge.")
+        return ToolResult(head + "\n" + list.joinToString("\n") {
+            "${Store.t(it.time)} · ${it.bereich} · ${it.app}" + (if (it.conv.isNotBlank()) " · Chat «${it.conv}»" else "") +
+                " · ${it.sender}: ${it.text.take(400)}"
+        })
+    }
+
+    private fun offene(tage: Int): ToolResult {
+        val o = Store.get(ctx).offen(System.currentTimeMillis() - tage * 86_400_000L)
+        if (o.isEmpty()) return ToolResult("Keine unbeantworteten Chats in den letzten $tage Tagen (soweit mitgeschrieben).")
+        val sb = StringBuilder("Unbeantwortete Chats der letzten $tage Tage:\n")
+        for (bereich in listOf(Watch.PRIVAT, Watch.BERUFLICH)) {
+            val l = o.filter { it.bereich == bereich }
+            if (l.isEmpty()) continue
+            sb.append(bereich.uppercase()).append(":\n")
+            l.forEach {
+                sb.append("- ${it.app} · «${it.conv}» · ${it.anzahl} Nachricht(en), zuletzt ${Store.t(it.lastTime)}")
+                    .append(if (it.gelesen) " (gelesen, nicht beantwortet)" else " (ungelesen)")
+                    .append(": ${it.lastText.take(200)}\n")
+            }
+        }
+        return ToolResult(sb.toString().trimEnd())
+    }
+
     /** Nach einer Aktion: warten, bis der Bildschirm ruhig ist, und ihn mitschicken (ausser bei gesperrten Apps). */
     private fun after(msg: String, delayMs: Long = 900): ToolResult {
+        if (JarvisService.instance == null) return ToolResult("$msg\n\n(Bedienungshilfe aus – Bildschirm kann nicht gelesen werden.)")
         if (delayMs > 0) svc.waitSettled(delayMs + 1500)
         val fg = svc.foregroundPackage()
-        if (Safety.blocked(fg)) return ToolResult("$msg\n\n${Safety.reason(Apps.labelFor(svc, fg))}")
+        if (Safety.blocked(fg)) return ToolResult("$msg\n\n${Safety.reason(Apps.labelFor(ctx, fg))}")
         val failed = msg.startsWith("Fehler") || msg.contains("fehlgeschlagen") || msg.startsWith("Kein")
         return ToolResult("$msg\n\nAktueller Bildschirm:\n${svc.readScreen()}", isError = failed)
     }
 
     private fun contactPhoto(who: String, folder: String, previewOnly: Boolean): ToolResult {
         if (who.isBlank()) return ToolResult("Kontaktname fehlt.", isError = true)
-        if (!ContactPhoto.canReadImages(svc) || !ContactPhoto.canWrite(svc))
+        if (!ContactPhoto.canReadImages(ctx) || !ContactPhoto.canWrite(ctx))
             return ToolResult("Jarvis 2.0 darf Galerie oder Kontakte noch nicht ändern. Lirim muss in Jarvis 2.0 «Kontakte & Anrufe erlauben» " +
                 "nochmals antippen und «Fotos» sowie «Kontakte» erlauben.", isError = true)
-        val (hit, err) = Contacts.resolve(svc, who)
+        val (hit, err) = Contacts.resolve(ctx, who)
         if (hit == null || Contacts.looksLikeNumber(who)) return ToolResult(err ?: "Bitte einen Kontaktnamen angeben, keine Nummer.", isError = true)
-        val img = ContactPhoto.newestImage(svc, folder.takeIf { it.isNotBlank() && it != "null" })
+        val img = ContactPhoto.newestImage(ctx, folder.takeIf { it.isNotBlank() && it != "null" })
             ?: return ToolResult("Kein Bild in der Galerie gefunden" + (if (folder.isNotBlank()) " (Ordner «$folder»)." else "."), isError = true)
         val ageMin = (System.currentTimeMillis() / 1000 - img.addedSec) / 60
         val info = "Bild: ${img.name} (Ordner ${img.folder}, vor $ageMin Min. gespeichert)"
-        val thumb = try { ContactPhoto.preview(svc, img.uri) } catch (_: Exception) { null }
+        val thumb = try { ContactPhoto.preview(ctx, img.uri) } catch (_: Exception) { null }
         if (previewOnly) return ToolResult("Vorschau – nichts geändert.\n$info", thumb)
-        val (ok, e) = try { ContactPhoto.set(svc, hit.name, img.uri) } catch (ex: Exception) { 0 to (ex.message ?: "Fehler") }
+        val (ok, e) = try { ContactPhoto.set(ctx, hit.name, img.uri) } catch (ex: Exception) { 0 to (ex.message ?: "Fehler") }
         return if (ok > 0) ToolResult("Profilbild von ${hit.name} gesetzt.\n$info", thumb)
         else ToolResult(e ?: "Bild konnte nicht gesetzt werden.", thumb, isError = true)
     }
 
     private fun whatsapp(to: String, text: String, send: Boolean): ToolResult {
         if (to.isBlank() || text.isBlank()) return ToolResult("Empfänger und Text sind nötig.", isError = true)
-        val (hit, err) = Contacts.resolve(svc, to)
+        val (hit, err) = Contacts.resolve(ctx, to)
         if (hit == null) return ToolResult(err ?: "Kontakt nicht gefunden.", isError = true)
         val digits = Contacts.intlDigits(hit.number)
         val pkg = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
-            svc.packageManager.getLaunchIntentForPackage(it) != null
+            ctx.packageManager.getLaunchIntentForPackage(it) != null
         } ?: return ToolResult("WhatsApp ist nicht installiert.", isError = true)
         val uri = Uri.parse("https://wa.me/$digits?text=" + Uri.encode(text))
-        svc.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         svc.waitSettled(4000)
         if (!send) return after("Chat mit ${hit.name} (${hit.number}) geöffnet, Text eingefüllt – noch NICHT gesendet.", 0)
 
