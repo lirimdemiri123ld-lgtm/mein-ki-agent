@@ -209,6 +209,11 @@ class MainActivity : Activity() {
         })
 
         section(box, "Handy-Stimme (Ersatz)")
+        box.addView(android.widget.CheckBox(this).apply {
+            text = "Handy-Stimme soll vorlesen (sonst: Weckton, Briefing in der Claude-App anhören)"
+            isChecked = Prefs.deviceVoice(this@MainActivity)
+            setOnCheckedChangeListener { _, v -> Prefs.setDeviceVoice(this@MainActivity, v) }
+        })
         box.addView(button("Stimme wählen (mit Hörprobe)") { pickVoice() })
         box.addView(hint("Klingt die Stimme roboterhaft? Installiere «Sprachausgabe von Google» (Play Store) oder Marmalade TTS / SherpaTTS (F-Droid). Danach hier Sprachausgabe und Stimme wählen."))
         box.addView(button("Briefing jetzt testen", secondary = true) {

@@ -68,7 +68,8 @@ class BriefingActivity : Activity(), TextToSpeech.OnInitListener {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(button("Stopp", true) { stopAll(); finish() })
+        row.addView(button("In Claude anhören", true) { stopAll(); openClaude() })
+        row.addView(button("Stopp") { stopAll(); finish() })
         row.addView(button("Nochmals") { speak() })
         row.addView(button("10 Min.") { snooze() })
         box.addView(row)
@@ -111,6 +112,7 @@ class BriefingActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if ((AzureVoice.configured(this) || ElevenVoice.configured(this)) && !azureFailed) return // Cloud-Stimme wird noch geladen
+        if (!Prefs.deviceVoice(this)) { wakeTone(); return } // Standard: Weckton, Briefing in Claude anhören
         val e = tts ?: return
         if (!ttsReady) return
         e.stop()
@@ -127,6 +129,22 @@ class BriefingActivity : Activity(), TextToSpeech.OnInitListener {
                 e.speak(s, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "b$i")
             }
         }, 700)
+    }
+
+    /** Sanfter Weckton (dreimal), danach Hinweis auf die Claude-App. */
+    private fun wakeTone() {
+        try {
+            val g = ToneGenerator(AudioManager.STREAM_ALARM, 80)
+            for (i in 0..2) main.postDelayed({ g.startTone(ToneGenerator.TONE_PROP_BEEP2, 500) }, i * 1200L)
+            main.postDelayed({ g.release() }, 4000)
+        } catch (_: Exception) {}
+        body.text = "Dein Briefing ist bereit.\n\nTippe auf «In Claude anhören», schalte dort den Sprachmodus ein und sag:\n«Lies mir mein Briefing vor.»\n\n— — —\n\n" + (text ?: "")
+    }
+
+    private fun openClaude() {
+        val i = packageManager.getLaunchIntentForPackage("com.anthropic.claude")
+        if (i != null) startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else android.widget.Toast.makeText(this, "Claude-App nicht gefunden", android.widget.Toast.LENGTH_LONG).show()
+        finish()
     }
 
     private fun snooze() {

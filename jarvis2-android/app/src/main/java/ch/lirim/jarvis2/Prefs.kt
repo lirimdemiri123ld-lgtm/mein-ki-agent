@@ -69,4 +69,8 @@ object Prefs {
     fun elVoice(c: Context): String = p(c).getString("el_voice", "") ?: ""
     fun setEleven(c: Context, key: String, voiceId: String) =
         p(c).edit().putString("el_key", key.trim()).putString("el_voice", voiceId.trim()).apply()
+
+    /** true = Handy-Stimme liest vor; false (Standard) = kurzer Weckton, Briefing in der Claude-App anhören. */
+    fun deviceVoice(c: Context): Boolean = p(c).getBoolean("device_voice", false)
+    fun setDeviceVoice(c: Context, v: Boolean) = p(c).edit().putBoolean("device_voice", v).apply()
 }

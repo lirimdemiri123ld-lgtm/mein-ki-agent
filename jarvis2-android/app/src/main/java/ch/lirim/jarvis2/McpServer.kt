@@ -47,7 +47,10 @@ class McpServer(
             "Banking- und Bezahl-Apps sind gesperrt; versuche nicht, die Sperre zu umgehen. " +
             "WICHTIG: Für «was ist offen / neu?», Briefings und Übersichten NIE Apps öffnen – Lirim will das im Hintergrund. " +
             "Nutze verlauf_abfragen, offene_unterhaltungen, kalender_lesen (laufen ohne Bildschirm, auch wenn die Bedienungshilfe aus ist). " +
-            "Apps nur öffnen, wenn Lirim es ausdrücklich verlangt."
+            "Apps nur öffnen, wenn Lirim es ausdrücklich verlangt. " +
+            "Sagt Lirim «Lies mir mein Briefing vor» (oder ähnlich): briefing_status aufrufen und den gespeicherten Briefing-Text " +
+            "wörtlich vorlesen bzw. als Antwort ausgeben – ohne Einleitung, ohne Zusammenfassung. Ist keines von heute gespeichert, " +
+            "selbst eines aus verlauf_abfragen, offene_unterhaltungen und kalender_lesen zusammenstellen."
     }
 
     @Volatile private var server: ServerSocket? = null

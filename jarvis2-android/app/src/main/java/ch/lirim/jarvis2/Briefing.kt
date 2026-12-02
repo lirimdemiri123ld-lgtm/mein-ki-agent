@@ -86,7 +86,7 @@ object Briefing {
         val n = Notification.Builder(c, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(greeting())
-            .setContentText("Dein Briefing ist bereit – antippen zum Anhören.")
+            .setContentText("Dein Briefing ist bereit – in Claude sagen: «Lies mir mein Briefing vor».")
             .setCategory(Notification.CATEGORY_ALARM)
             .setFullScreenIntent(full, true)
             .setContentIntent(full)
