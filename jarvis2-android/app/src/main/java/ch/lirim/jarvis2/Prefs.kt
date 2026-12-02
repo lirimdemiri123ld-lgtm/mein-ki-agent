@@ -49,4 +49,8 @@ object Prefs {
     /** Gewählte Vorlesestimme (Name aus TextToSpeech.voices) – leer = automatisch die beste. */
     fun voice(c: Context): String = p(c).getString("voice", "") ?: ""
     fun setVoice(c: Context, v: String) = p(c).edit().putString("voice", v).apply()
+
+    /** Gewählte Sprachausgabe (Paketname, z. B. com.google.android.tts) – leer = automatisch. */
+    fun engine(c: Context): String = p(c).getString("engine", "") ?: ""
+    fun setEngine(c: Context, v: String) = p(c).edit().putString("engine", v).apply()
 }

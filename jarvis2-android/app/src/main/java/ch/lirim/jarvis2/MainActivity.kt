@@ -165,7 +165,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
         })
         box.addView(button("Stimme wählen (mit Hörprobe)") { pickVoice() })
-        box.addView(hint("Klingt die Stimme roboterhaft? Installiere im Play Store «Sprachausgabe von Google» (Speech Services by Google). Danach hier eine Stimme mit «sehr natürlich» wählen."))
+        box.addView(hint("Klingt die Stimme roboterhaft? Installiere «Sprachausgabe von Google» (Play Store) oder Marmalade TTS / SherpaTTS (F-Droid). Danach hier Sprachausgabe und Stimme wählen."))
         box.addView(button("Briefing jetzt testen", secondary = true) {
             startActivity(Intent(this, BriefingActivity::class.java))
         })
@@ -254,31 +254,54 @@ class MainActivity : Activity() {
 
     private var voiceTts: android.speech.tts.TextToSpeech? = null
 
-    /** Zeigt alle deutschen Stimmen; Antippen = Hörprobe, «Übernehmen» = speichern. */
+    /** Schritt 1: Sprachausgabe wählen (Google, Marmalade, Sherpa …). Schritt 2: Stimme mit Hörprobe. */
     private fun pickVoice() {
         voiceTts?.shutdown()
-        var t: android.speech.tts.TextToSpeech? = null
-        t = Voice.create(this) { status ->
-            val e = t ?: return@create
-            if (status != android.speech.tts.TextToSpeech.SUCCESS) { toast("Sprachausgabe nicht verfügbar."); return@create }
-            e.language = java.util.Locale.GERMAN
-            val list = Voice.germanVoices(e)
-            if (list.isEmpty()) { toast("Keine deutsche Stimme gefunden. Bitte «Sprachausgabe von Google» installieren."); return@create }
+        var probe: android.speech.tts.TextToSpeech? = null
+        probe = android.speech.tts.TextToSpeech(this) {
+            val engines = probe?.engines.orEmpty()
+            probe?.shutdown()
             runOnUiThread {
-                var chosen = list.indexOfFirst { it.name == Prefs.voice(this) }.coerceAtLeast(0)
+                if (engines.isEmpty()) { toast("Keine Sprachausgabe gefunden."); return@runOnUiThread }
+                val current = engines.indexOfFirst { it.name == Prefs.engine(this) }
                 AlertDialog.Builder(this)
-                    .setTitle("Stimme wählen" + if (!Voice.hasGoogle(this)) " (Google-Sprachausgabe fehlt)" else "")
-                    .setSingleChoiceItems(list.map { Voice.label(it) }.toTypedArray(), chosen) { _, i ->
-                        chosen = i
-                        e.voice = list[i]
-                        e.speak("Guten Morgen Lirim, hast du gut geschlafen? Heute wird es sonnig, und um neun hast du einen Termin.",
-                            android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "probe")
+                    .setTitle("Sprachausgabe wählen")
+                    .setSingleChoiceItems(engines.map { it.label + if (it.name == Voice.GOOGLE) " (Google)" else "" }.toTypedArray(), current) { d, i ->
+                        d.dismiss(); pickVoiceOf(engines[i].name, engines[i].label)
                     }
-                    .setPositiveButton("Übernehmen") { _, _ -> Prefs.setVoice(this, list[chosen].name); toast("Stimme gespeichert."); e.shutdown() }
-                    .setNegativeButton("Abbrechen") { _, _ -> e.shutdown() }
+                    .setNegativeButton("Abbrechen", null)
                     .show()
             }
         }
+    }
+
+    private fun pickVoiceOf(engine: String, label: String) {
+        var t: android.speech.tts.TextToSpeech? = null
+        val sample = "Guten Morgen Lirim, hast du gut geschlafen? Heute wird es sonnig, und um neun hast du einen Termin."
+        t = Voice.create(this, { status ->
+            val e = t ?: return@create
+            if (status != android.speech.tts.TextToSpeech.SUCCESS) { runOnUiThread { toast("$label startet nicht.") }; return@create }
+            if (e.setLanguage(java.util.Locale.GERMANY) < android.speech.tts.TextToSpeech.LANG_AVAILABLE) e.language = java.util.Locale.GERMAN
+            val list = Voice.germanVoices(e)
+            runOnUiThread {
+                val names = if (list.isEmpty()) arrayOf("Standardstimme von $label") else list.map { Voice.label(it) }.toTypedArray()
+                var chosen = list.indexOfFirst { it.name == Prefs.voice(this) }.coerceAtLeast(0)
+                AlertDialog.Builder(this)
+                    .setTitle("Stimme ($label) – antippen = Hörprobe")
+                    .setSingleChoiceItems(names, chosen) { _, i ->
+                        chosen = i
+                        if (list.isNotEmpty()) e.voice = list[i]
+                        e.speak(sample, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "probe")
+                    }
+                    .setPositiveButton("Übernehmen") { _, _ ->
+                        Prefs.setEngine(this, engine)
+                        Prefs.setVoice(this, if (list.isEmpty()) "" else list[chosen].name)
+                        toast("Gespeichert: $label"); e.shutdown()
+                    }
+                    .setNegativeButton("Abbrechen") { _, _ -> e.shutdown() }
+                    .show()
+            }
+        }, engine)
         voiceTts = t
     }
 
