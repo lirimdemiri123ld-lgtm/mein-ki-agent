@@ -164,6 +164,34 @@ class MainActivity : Activity() {
         box.addView(button("Akku: Jarvis nicht einschränken") {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
         })
+        section(box, "5  Profi-Stimme (Microsoft Azure)")
+        box.addView(hint("Natürliche Cloud-Stimme. Schlüssel 1 und Region aus dem Azure-Portal (Speech-Dienste → Schlüssel und Endpunkt) einfügen. Ohne Internet nimmt Jarvis automatisch die Handy-Stimme."))
+        val azKey = EditText(this).apply { hint = "Schlüssel 1"; setText(Prefs.azureKey(this@MainActivity)); setSingleLine() }
+        val azRegion = EditText(this).apply { hint = "Region, z. B. switzerlandnorth"; setText(Prefs.azureRegion(this@MainActivity)); setSingleLine() }
+        box.addView(azKey); box.addView(azRegion)
+        var azVoice = Prefs.azureVoice(this)
+        val azVoiceBtn = button("Stimme: " + (AzureVoice.VOICES.firstOrNull { it.first == azVoice }?.second ?: azVoice)) {}
+        azVoiceBtn.setOnClickListener {
+            val idx = AzureVoice.VOICES.indexOfFirst { it.first == azVoice }
+            AlertDialog.Builder(this).setTitle("Azure-Stimme")
+                .setSingleChoiceItems(AzureVoice.VOICES.map { it.second }.toTypedArray(), idx) { d, i ->
+                    azVoice = AzureVoice.VOICES[i].first; azVoiceBtn.text = "Stimme: " + AzureVoice.VOICES[i].second; d.dismiss()
+                }.show()
+        }
+        box.addView(azVoiceBtn)
+        box.addView(button("Speichern und Probe anhören") {
+            Prefs.setAzure(this, azKey.text.toString(), azRegion.text.toString(), azVoice)
+            if (!AzureVoice.configured(this)) { toast("Schlüssel fehlt."); return@button }
+            toast("Hole Probe von Azure …")
+            Thread {
+                try {
+                    val f = AzureVoice.synth(this, "Guten Morgen Lirim, hast du gut geschlafen? Heute wird es sonnig, und um neun Uhr hast du einen Termin in Regensdorf.")
+                    runOnUiThread { try { AzureVoice.play(f) {} } catch (e: Exception) { toast("Abspielen fehlgeschlagen: ${e.message}") } }
+                } catch (e: Exception) { runOnUiThread { toast(e.message ?: "Fehler") } }
+            }.start()
+        })
+
+        section(box, "Handy-Stimme (Ersatz)")
         box.addView(button("Stimme wählen (mit Hörprobe)") { pickVoice() })
         box.addView(hint("Klingt die Stimme roboterhaft? Installiere «Sprachausgabe von Google» (Play Store) oder Marmalade TTS / SherpaTTS (F-Droid). Danach hier Sprachausgabe und Stimme wählen."))
         box.addView(button("Briefing jetzt testen", secondary = true) {

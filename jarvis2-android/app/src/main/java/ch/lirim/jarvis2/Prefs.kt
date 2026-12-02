@@ -53,4 +53,13 @@ object Prefs {
     /** Gewählte Sprachausgabe (Paketname, z. B. com.google.android.tts) – leer = automatisch. */
     fun engine(c: Context): String = p(c).getString("engine", "") ?: ""
     fun setEngine(c: Context, v: String) = p(c).edit().putString("engine", v).apply()
+
+    // ------------------------------------------------------------------ Azure-Stimme (Profi-Stimme aus der Cloud)
+
+    fun azureKey(c: Context): String = p(c).getString("az_key", "") ?: ""
+    fun azureRegion(c: Context): String = p(c).getString("az_region", "switzerlandnorth") ?: "switzerlandnorth"
+    fun azureVoice(c: Context): String = p(c).getString("az_voice", "de-CH-JanNeural") ?: "de-CH-JanNeural"
+    fun setAzure(c: Context, key: String, region: String, voice: String) = p(c).edit()
+        .putString("az_key", key.trim()).putString("az_region", region.trim().lowercase().replace(" ", ""))
+        .putString("az_voice", voice.trim()).apply()
 }

@@ -33,6 +33,9 @@ class BriefingActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var text: String? = null
+    private var player: android.media.MediaPlayer? = null
+    private var azureFile: java.io.File? = null
+    private var azureFailed = false
     private lateinit var body: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,6 +78,11 @@ class BriefingActivity : Activity(), TextToSpeech.OnInitListener {
         tts = Voice.create(this, this)
         Thread {
             val t = try { Briefing.textToSpeak(this) } catch (e: Exception) { "Guten Morgen Lirim. Das Briefing konnte nicht geladen werden." }
+            // Profi-Stimme aus der Cloud vorbereiten (falls eingerichtet); sonst Handy-Stimme
+            if (AzureVoice.configured(this)) {
+                try { azureFile = AzureVoice.synth(this, t) }
+                catch (e: Exception) { azureFailed = true; ActionLog.add("Azure-Stimme: ${e.message} – nehme Handy-Stimme") }
+            }
             main.post { text = t; body.text = t; speak() }
         }.start()
     }
@@ -90,6 +98,13 @@ class BriefingActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun speak() {
         val t = text ?: return
+        azureFile?.let { f ->
+            player?.release()
+            try { ToneGenerator(AudioManager.STREAM_ALARM, 70).startTone(ToneGenerator.TONE_PROP_ACK, 400) } catch (_: Exception) {}
+            main.postDelayed({ try { player = AzureVoice.play(f) {} } catch (e: Exception) { azureFile = null; speak() } }, 700)
+            return
+        }
+        if (AzureVoice.configured(this) && !azureFailed) return // Cloud-Stimme wird noch geladen
         val e = tts ?: return
         if (!ttsReady) return
         e.stop()
@@ -116,10 +131,11 @@ class BriefingActivity : Activity(), TextToSpeech.OnInitListener {
         finish()
     }
 
-    private fun stopAll() { tts?.stop() }
+    private fun stopAll() { tts?.stop(); player?.let { try { it.stop() } catch (_: Exception) {}; it.release() }; player = null }
 
     override fun onDestroy() {
         tts?.shutdown(); tts = null
+        player?.release(); player = null
         super.onDestroy()
     }
 
