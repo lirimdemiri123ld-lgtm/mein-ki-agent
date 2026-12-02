@@ -23,8 +23,27 @@ object ElevenVoice {
         append('"')
     }
 
+    /** Stimmen-ID oder Name (z. B. «Felix»): Namen werden über «Meine Stimmen» in die ID übersetzt und gespeichert. */
+    private fun resolve(c: Context, v: String): String {
+        if (Regex("^[A-Za-z0-9]{15,40}$").matches(v)) return v
+        val con = (URL("https://api.elevenlabs.io/v1/voices").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8000; readTimeout = 15000
+            setRequestProperty("xi-api-key", Prefs.elKey(c))
+        }
+        if (con.responseCode != 200) throw IllegalStateException("Stimme «$v» nicht gefunden (Schlüssel braucht Leserecht für «Stimmen»)")
+        val voices = Json.obj(con.inputStream.bufferedReader().readText()).list("voices")
+        @Suppress("UNCHECKED_CAST")
+        val hit = voices.mapNotNull { it as? Map<String, Any?> }
+            .firstOrNull { (it["name"] as? String).orEmpty().contains(v, ignoreCase = true) }
+            ?: throw IllegalStateException("Stimme «$v» nicht in «Meine Stimmen» gefunden")
+        val id = hit["voice_id"] as String
+        Prefs.setEleven(c, Prefs.elKey(c), id)
+        return id
+    }
+
     /** Nicht im Haupt-Thread aufrufen. */
-    fun synth(c: Context, text: String, voiceId: String = Prefs.elVoice(c), file: String = "briefing_el.mp3"): File {
+    fun synth(c: Context, text: String, voiceName: String = Prefs.elVoice(c), file: String = "briefing_el.mp3"): File {
+        val voiceId = resolve(c, voiceName.trim())
         val con = (URL("https://api.elevenlabs.io/v1/text-to-speech/$voiceId?output_format=mp3_44100_128").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; doOutput = true
             connectTimeout = 8000; readTimeout = 60000

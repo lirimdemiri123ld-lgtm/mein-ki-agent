@@ -165,9 +165,9 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
         })
         section(box, "5  ElevenLabs-Stimme")
-        box.addView(hint("API-Schlüssel (elevenlabs.io → Developers → API Keys) und Stimmen-ID (Voice Library → Stimme → «ID kopieren»; Stimme vorher zu «My Voices» hinzufügen). Ist das Guthaben aufgebraucht, nimmt Jarvis automatisch die Handy-Stimme."))
+        box.addView(hint("API-Schlüssel (elevenlabs.io → Entwickler → API-Schlüssel; Rechte: «Text zu Sprache: Zugriff» und «Stimmen: Gelesen») und den Namen der Stimme aus «Meine Stimmen», z. B. Felix. Ist das Guthaben aufgebraucht, nimmt Jarvis automatisch die Handy-Stimme."))
         val elKey = EditText(this).apply { hint = "ElevenLabs API-Schlüssel"; setText(Prefs.elKey(this@MainActivity)); setSingleLine() }
-        val elVoice = EditText(this).apply { hint = "Stimmen-ID (z. B. von Felix Serenitas)"; setText(Prefs.elVoice(this@MainActivity)); setSingleLine() }
+        val elVoice = EditText(this).apply { hint = "Stimmen-ID oder Name, z. B. Felix"; setText(Prefs.elVoice(this@MainActivity)); setSingleLine() }
         box.addView(elKey); box.addView(elVoice)
         box.addView(button("Speichern und Probe anhören") {
             Prefs.setEleven(this, elKey.text.toString(), elVoice.text.toString())
