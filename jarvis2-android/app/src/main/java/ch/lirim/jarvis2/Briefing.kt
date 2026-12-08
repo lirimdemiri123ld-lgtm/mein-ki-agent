@@ -157,6 +157,8 @@ object Briefing {
         }
         if (rechnungen.isNotEmpty()) sb.append("Achtung: ").append(rechnungen.map { it.app }.distinct().joinToString(" und "))
             .append(" hat dir eine Rechnung geschickt – prüfe, ob sie bezahlt ist. ")
+        val todos = store.openTodos()
+        if (todos.isNotEmpty()) sb.append("Auf deiner To-do-Liste: ").append(todos.take(5).joinToString("; ") { it.text.trimEnd('.') }).append(". ")
         sb.append("Das war das Kurz-Briefing von Jarvis. Hab einen guten ").append(if (sundayEvening) "Abend!" else "Tag!")
         return sb.toString()
     }
@@ -179,5 +181,6 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         Briefing.schedule(context)
         McpHub.ensure(context)
+        TunnelCheck.schedule(context)
     }
 }

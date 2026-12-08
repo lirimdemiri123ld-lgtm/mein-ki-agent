@@ -46,6 +46,10 @@ object Prefs {
         p(c).edit().putString("b_werktag", werktag.trim()).putString("b_samstag", samstag.trim())
             .putString("b_sonntag", sonntag.trim()).apply()
 
+    /** Fester Claude-Chat, den «In Claude anhören» immer öffnet – leer = Claude-App normal starten. */
+    fun claudeChat(c: Context): String = p(c).getString("claude_chat", "") ?: ""
+    fun setClaudeChat(c: Context, v: String) = p(c).edit().putString("claude_chat", v.trim()).apply()
+
     /** Gewählte Vorlesestimme (Name aus TextToSpeech.voices) – leer = automatisch die beste. */
     fun voice(c: Context): String = p(c).getString("voice", "") ?: ""
     fun setVoice(c: Context, v: String) = p(c).edit().putString("voice", v).apply()

@@ -45,6 +45,7 @@ class NotificationListener : NotificationListenerService() {
         super.onListenerConnected()
         McpHub.ensure(this)
         Briefing.schedule(this)
+        TunnelCheck.schedule(this)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {

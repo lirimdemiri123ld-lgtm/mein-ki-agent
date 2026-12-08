@@ -12,7 +12,7 @@ https://github.com/lirimdemiri123ld-lgtm/mein-ki-agent/releases/download/jarvis2
 
 ## So funktioniert es
 ```
-Du ──▶ Claude-App ──▶ Anthropic-Cloud ──▶ Cloudflare-Tunnel ──▶ Termux (cloudflared)
+Du ──▶ Claude-App ──▶ Anthropic-Cloud ──▶ ngrok-Tunnel ──▶ Termux (ngrok)
                                                                └─▶ Jarvis 2.0 MCP-Server 127.0.0.1:8765
                                                                    └─▶ Bedienungshilfe: Apps öffnen, lesen, tippen
 ```
@@ -23,8 +23,9 @@ Du ──▶ Claude-App ──▶ Anthropic-Cloud ──▶ Cloudflare-Tunnel �
    Grau? Einstellungen → Apps → Jarvis 2.0 → ⋮ → «Eingeschränkte Einstellungen zulassen».
 3. Optional: «Kontakte & Anrufe erlauben», «Benachrichtigungen lesen erlauben».
 4. **Termux** installieren (F-Droid oder github.com/termux/termux-app/releases, nicht Play Store).
-5. In Jarvis 2.0 «Befehl kopieren und Termux öffnen» → in Termux einfügen → Enter.
-   Termux zeigt `https://….trycloudflare.com`. Diese Adresse in Jarvis 2.0 einfügen und speichern.
+5. In Termux ngrok mit eigenem Konto einrichten und einmalig `pkg install -y proot resolv-conf ca-certificates`.
+   Die feste ngrok-Adresse in Jarvis 2.0 speichern, dann «Befehl kopieren und Termux öffnen» → einfügen → Enter.
+   Erscheint «started tunnel», zeigt Jarvis 2.0 oben «Tunnel läuft».
 6. «Connector-Link kopieren». Auf claude.ai → Einstellungen → Connectors → Eigenen Connector hinzufügen,
    Name «Jarvis 2.0», URL einfügen.
 7. In der Claude-App im Chat über «+» → Connectors → Jarvis 2.0 einschalten. Dann zum Beispiel:
@@ -34,14 +35,15 @@ Du ──▶ Claude-App ──▶ Anthropic-Cloud ──▶ Cloudflare-Tunnel �
 (Einstellungen → Apps → … → Akku → «Nicht eingeschränkt»). In Termux die Benachrichtigung
 herunterziehen → «Acquire wakelock».
 
-**Hinweis Quick-Tunnel:** Die trycloudflare-Adresse ändert sich bei jedem Neustart von Termux.
-Dann neue Adresse in Jarvis 2.0 speichern und den Connector-Link in Claude aktualisieren.
-Für eine feste Adresse braucht es einen Cloudflare-Account mit eigener Domain (benannter Tunnel).
+**Tunnel-Prüfung:** Jarvis ruft beim Öffnen, alle 30 Minuten und gegen 21 Uhr die eigene Adresse (`/health`) von aussen auf
+und warnt per Mitteilung, wenn der Tunnel aus ist (nachts still). `termux-chroot` im Startbefehl ist nötig,
+sonst kann ngrok in Termux keine Internetadressen auflösen.
 
 ## Werkzeuge für Claude
 apps_auflisten, app_oeffnen, bildschirm_lesen, screenshot, tippen, tippen_xy, lange_druecken,
 text_eingeben, scrollen, wischen, taste, warten, url_oeffnen, kontakt_suchen, whatsapp_senden,
-anrufen, nachrichten_lesen, wecker_stellen, timer_stellen
+anrufen, nachrichten_lesen, wecker_stellen, timer_stellen, kontaktbild_setzen, verlauf_abfragen,
+offene_unterhaltungen, kalender_lesen, briefing_speichern, briefing_status, todos_lesen, todos_hinzufuegen, todo_erledigt
 
 ## Sicherheit
 - Der Server lauscht nur auf 127.0.0.1; erreichbar nur über den Tunnel und nur mit dem geheimen Schlüssel im Pfad.
@@ -54,4 +56,6 @@ anrufen, nachrichten_lesen, wecker_stellen, timer_stellen
 - `PhoneTools.kt` – Werkzeuge für Claude
 - `JarvisService.kt` – Bedienungshilfe: Bildschirm lesen, tippen, wischen, Screenshots
 - `Safety.kt` – Sperrliste
+- `TunnelRules.kt`, `TunnelCheck.kt` – Tunnel-Prüfung und Warnung
+- `Store.kt` – Verlauf, Briefing und To-dos (SQLite auf dem Handy)
 - `MainActivity.kt` – Einrichtung, Status, Protokoll

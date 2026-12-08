@@ -50,7 +50,8 @@ class McpServer(
             "Apps nur öffnen, wenn Lirim es ausdrücklich verlangt. " +
             "Sagt Lirim «Lies mir mein Briefing vor» (oder ähnlich): briefing_status aufrufen und den gespeicherten Briefing-Text " +
             "wörtlich vorlesen bzw. als Antwort ausgeben – ohne Einleitung, ohne Zusammenfassung. Ist keines von heute gespeichert, " +
-            "selbst eines aus verlauf_abfragen, offene_unterhaltungen und kalender_lesen zusammenstellen."
+            "selbst eines aus verlauf_abfragen, offene_unterhaltungen und kalender_lesen zusammenstellen. " +
+            "To-dos: todos_lesen, todos_hinzufuegen, todo_erledigt. Sagt Lirim, dass etwas erledigt ist, hake es mit todo_erledigt ab."
     }
 
     @Volatile private var server: ServerSocket? = null

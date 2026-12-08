@@ -25,6 +25,7 @@ class PhoneTools(private val ctx: Context) : ToolHost {
     // ------------------------------------------------------------------ Beschreibung für Claude
 
     private fun p(type: String, desc: String) = jobj("type" to type, "description" to desc)
+    private fun strings(desc: String) = jobj("type" to "array", "description" to desc, "items" to jobj("type" to "string"))
     private fun en(desc: String, vararg values: String) = jobj("type" to "string", "description" to desc, "enum" to values.toMutableList())
 
     private fun tool(name: String, title: String, desc: String, props: Map<String, Any?> = emptyMap(),
@@ -89,14 +90,21 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                 "app" to p("string", "Optional: nur diese App, z. B. 'WhatsApp', 'Teams', 'Swisscom'"),
                 "max" to p("integer", "Maximale Anzahl Zeilen, Standard 150")), readOnly = true),
         tool("offene_unterhaltungen", "Offene Unterhaltungen", "Chats (WhatsApp, SMS, Teams), in denen jemand geschrieben hat und Lirim seither NICHT geantwortet hat – " +
-            "getrennt nach privat/beruflich, mit letzter Nachricht. «gelesen» heisst: Chat geöffnet, aber keine Antwort erkannt. Läuft im Hintergrund.",
+            "getrennt nach privat/beruflich, mit letzter Nachricht, dazu Lirims offene To-dos. «gelesen» heisst: Chat geöffnet, aber keine Antwort erkannt. Läuft im Hintergrund.",
             mapOf("tage" to p("integer", "Wie weit zurück, Standard 3")), readOnly = true),
         tool("kalender_lesen", "Kalender lesen", "Liest die Termine aus dem Handy-Kalender (Samsung/Google und alles, was dort synchronisiert ist).",
             mapOf("tage" to p("integer", "Anzahl Tage ab heute, Standard 1"), "ab_morgen" to p("boolean", "true = ab morgen statt ab heute")), readOnly = true),
-        tool("briefing_speichern", "Briefing speichern", "Speichert den Text, den Jarvis beim nächsten Briefing-Wecker (Mo–Fr 07:30, Sa 10:00, So 20:00) VORLIEST. " +
+        tool("briefing_speichern", "Briefing speichern", "Speichert den Text, den Jarvis beim nächsten Briefing-Wecker (Mo–Fr 07:30, Sa 10:00, So 20:00) nutzt: Weckton, danach hört Lirim den Text in der Claude-App. " +
             "Gesprochene Sprache, KEIN Markdown, keine Aufzählungszeichen, keine Emojis, keine Links. Beginnt mit «Guten Morgen Lirim, hast du gut geschlafen?» " +
-            "(Sonntagabend: «Guten Abend Lirim …» mit Wochenvorschau). Zuerst Privat, dann Beruflich. Etwa 1,5 bis 3 Minuten Sprechzeit.",
-            mapOf("text" to p("string", "Der vorzulesende Text")), listOf("text")),
+            "(Sonntagabend: «Guten Abend Lirim …» mit Wochenvorschau). Zuerst Privat, dann Beruflich. Etwa 1,5 bis 3 Minuten Sprechzeit. " +
+            "Gib in «todos» IMMER auch die wichtigsten To-dos des Briefings mit; sie erscheinen in Jarvis zum Abhaken. Was schon offen auf der Liste steht, nicht nochmals eintragen.",
+            mapOf("text" to p("string", "Der vorzulesende Text"),
+                "todos" to strings("Die wichtigsten To-dos (höchstens 5), je ein kurzer Satz, z. B. «Swisscom-Rechnung prüfen»")), listOf("text")),
+        tool("todos_lesen", "To-dos lesen", "Liest Lirims offene To-dos aus Jarvis, mit Nummer [id].", readOnly = true),
+        tool("todos_hinzufuegen", "To-dos hinzufügen", "Trägt To-dos in Lirims Liste in Jarvis ein.",
+            mapOf("todos" to strings("Je To-do ein kurzer Satz")), listOf("todos")),
+        tool("todo_erledigt", "To-do abhaken", "Hakt ein To-do ab. Nur, wenn Lirim sagt, dass es erledigt ist.",
+            mapOf("id" to p("integer", "Nummer aus todos_lesen")), listOf("id")),
         tool("briefing_status", "Briefing-Status", "Zeigt die Briefing-Zeiten, den nächsten Termin und das zuletzt gespeicherte Briefing.", readOnly = true),
         tool("wecker_stellen", "Wecker stellen", "Stellt einen Wecker.",
             mapOf("stunde" to p("integer", "0–23"), "minute" to p("integer", "0–59"), "beschriftung" to p("string", "optional")),
@@ -172,12 +180,29 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                     if (!NotificationListener.hasAccess(ctx)) "\n(Hinweis: Benachrichtigungszugriff ist nicht erteilt – Lirim muss ihn in Jarvis 2.0 erlauben.)" else ""
             )
             "verlauf_abfragen" -> verlauf(args)
-            "offene_unterhaltungen" -> offene(args.int("tage", 3).coerceIn(1, 60))
+            "offene_unterhaltungen" -> ToolResult(offene(args.int("tage", 3).coerceIn(1, 60)).text + "\n\n" + Store.get(ctx).todosText())
             "kalender_lesen" -> ToolResult(DayInfo.eventsText(ctx, args.int("tage", 1), args.bool("ab_morgen")))
             "briefing_speichern" -> {
                 val t = args.str("text").trim()
                 if (t.length < 20) ToolResult("Text fehlt oder ist zu kurz.", isError = true)
-                else { Store.get(ctx).saveBriefing(t); Briefing.schedule(ctx); ToolResult("Briefing gespeichert (${t.length} Zeichen). ${Briefing.nextText(ctx)}") }
+                else {
+                    val store = Store.get(ctx)
+                    store.saveBriefing(t); Briefing.schedule(ctx)
+                    args.strs("todos").take(5).forEach { store.addTodo(it) }
+                    ToolResult("Briefing gespeichert (${t.length} Zeichen). ${Briefing.nextText(ctx)}\n${store.todosText()}")
+                }
+            }
+            "todos_lesen" -> ToolResult(Store.get(ctx).todosText())
+            "todos_hinzufuegen" -> {
+                val store = Store.get(ctx)
+                val n = args.strs("todos").take(20).count { store.addTodo(it) }
+                ToolResult("$n To-do(s) eingetragen.\n${store.todosText()}")
+            }
+            "todo_erledigt" -> {
+                val store = Store.get(ctx)
+                val todo = store.openTodos().firstOrNull { it.id == args.long("id", -1) }
+                if (todo == null) ToolResult("Kein offenes To-do mit dieser Nummer.\n${store.todosText()}", isError = true)
+                else { store.setTodoDone(todo.id, true); ToolResult("Erledigt: ${todo.text}\n${store.todosText()}") }
             }
             "briefing_status" -> {
                 val b = Store.get(ctx).briefing()

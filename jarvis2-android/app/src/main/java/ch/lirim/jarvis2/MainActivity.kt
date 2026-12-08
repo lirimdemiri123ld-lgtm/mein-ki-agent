@@ -38,9 +38,10 @@ class MainActivity : Activity() {
     private lateinit var bSa: EditText
     private lateinit var bSo: EditText
 
-    companion object {
-        const val TUNNEL_CMD = "pkg install -y cloudflared && cloudflared tunnel --url http://127.0.0.1:${Prefs.PORT}"
-    }
+    private lateinit var todoBox: LinearLayout
+    private lateinit var tunnelCmd: TextView
+
+    private fun cmd() = TunnelRules.command(Prefs.tunnelUrl(this), Prefs.PORT)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,7 +52,7 @@ class MainActivity : Activity() {
             setPadding(dp(18), dp(22), dp(18), dp(40))
             setBackgroundColor(Color.WHITE)
         }
-        val scroll = ScrollView(this).apply { addView(box); setBackgroundColor(Color.WHITE) }
+        val scroll = ScrollView(this).apply { addView(box); setBackgroundColor(Color.WHITE); fitsSystemWindows = true }
         setContentView(scroll)
 
         box.addView(TextView(this).apply {
@@ -75,6 +76,11 @@ class MainActivity : Activity() {
             background = rounded(peach)
         }
         box.addView(status)
+        box.addView(button("Tunnel jetzt prüfen", secondary = true) { checkTunnel(); toast("Prüfe Tunnel …") })
+
+        section(box, "Meine To-dos")
+        todoBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(todoBox)
 
         section(box, "1  Zugriff erlauben")
         box.addView(button("Bedienungshilfe einschalten") {
@@ -91,24 +97,25 @@ class MainActivity : Activity() {
         box.addView(hint("Ist der Schalter grau («Eingeschränkte Einstellung»)? Einstellungen → Apps → Jarvis 2.0 → ⋮ oben rechts → «Eingeschränkte Einstellungen zulassen». Dann nochmals versuchen."))
 
         section(box, "2  Tunnel starten (Termux)")
-        box.addView(hint("Damit Claude dein Handy erreicht, braucht es einen sicheren Tunnel. Installiere Termux (von F-Droid oder GitHub, nicht Play Store), öffne es und füge diesen Befehl ein:"))
-        box.addView(TextView(this).apply {
-            text = TUNNEL_CMD
+        box.addView(hint("Damit Claude dein Handy erreicht, muss in Termux der ngrok-Tunnel laufen. Steht oben «Tunnel ist AUS», kopiere diesen Befehl, füge ihn in Termux bei ~ $ ein und drücke Enter. Erscheint «started tunnel», läuft er:"))
+        tunnelCmd = TextView(this).apply {
+            text = cmd()
             typeface = Typeface.MONOSPACE
             textSize = 13f
             setTextColor(Color.WHITE)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             background = rounded(dark)
             setTextIsSelectable(true)
-        })
+        }
+        box.addView(tunnelCmd)
         box.addView(button("Befehl kopieren und Termux öffnen") {
-            copy("Tunnel-Befehl", TUNNEL_CMD)
+            copy("Tunnel-Befehl", cmd())
             val i = packageManager.getLaunchIntentForPackage("com.termux")
             if (i != null) startActivity(i) else toast("Befehl kopiert. Termux ist noch nicht installiert.")
         })
-        box.addView(hint("Termux zeigt eine Adresse wie https://xyz-abc.trycloudflare.com – kopiere sie und füge sie hier ein. Termux muss offen bleiben (im Hintergrund ist ok)."))
+        box.addView(hint("Termux muss im Hintergrund offen bleiben: nicht wegwischen, nicht «Exit» antippen, Akku für Termux auf «Nicht eingeschränkt». Deine feste ngrok-Adresse (ändert sich normalerweise nicht):"))
         tunnel = EditText(this).apply {
-            hint = "https://….trycloudflare.com"
+            hint = "https://….ngrok-free.dev"
             inputType = InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine()
             setText(Prefs.tunnelUrl(this@MainActivity))
@@ -120,7 +127,8 @@ class MainActivity : Activity() {
                 toast("Die Adresse muss mit https:// beginnen.")
             } else {
                 Prefs.setTunnelUrl(this, v)
-                refresh()
+                TunnelCheck.reset(this)
+                refresh(); checkTunnel()
                 toast("Gespeichert.")
             }
         })
@@ -143,7 +151,7 @@ class MainActivity : Activity() {
         box.addView(hint("Der Link enthält einen geheimen Schlüssel. Teile ihn mit niemandem."))
 
         section(box, "4  Briefing-Wecker")
-        box.addView(hint("Jarvis weckt dich und liest dein Briefing vor (privat und beruflich getrennt). Zeit als HH:MM, leer = aus."))
+        box.addView(hint("Jarvis weckt dich mit einem kurzen Weckton. Dein Briefing hörst du danach in der Claude-App («In Claude anhören»). Zeit als HH:MM, leer = aus."))
         bWerk = timeField("Mo–Fr", Prefs.briefWerktag(this)); box.addView(row("Mo–Fr", bWerk))
         bSa = timeField("Samstag", Prefs.briefSamstag(this)); box.addView(row("Samstag", bSa))
         bSo = timeField("Sonntag", Prefs.briefSonntag(this)); box.addView(row("Sonntag", bSo))
@@ -155,6 +163,14 @@ class MainActivity : Activity() {
                 Briefing.schedule(this); refresh(); toast(Briefing.nextText(this))
             }
         })
+        box.addView(hint("Immer derselbe Claude-Chat: Öffne den gewünschten Chat auf claude.ai im Browser und kopiere die Adresse aus der Adresszeile (https://claude.ai/chat/…). Nicht «Teilen» benutzen. Leer = Claude-App normal öffnen."))
+        val chat = EditText(this).apply { hint = "https://claude.ai/chat/…"; setText(Prefs.claudeChat(this@MainActivity)); setSingleLine() }
+        box.addView(chat)
+        box.addView(button("Chat speichern") {
+            val v = chat.text.toString().trim()
+            if (v.isNotEmpty() && !TunnelRules.validChatLink(v)) toast("Der Link muss mit https://claude.ai/chat/ beginnen.")
+            else { Prefs.setClaudeChat(this, v); toast(if (v.isEmpty()) "Kein fester Chat." else "Gespeichert. Mit «Briefing jetzt testen» ausprobieren.") }
+        })
         box.addView(button("Kalender & Mitteilungen erlauben") {
             requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.POST_NOTIFICATIONS), 2)
         })
@@ -165,7 +181,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
         })
         section(box, "5  ElevenLabs-Stimme")
-        box.addView(hint("API-Schlüssel (elevenlabs.io → Entwickler → API-Schlüssel; Rechte: «Text zu Sprache: Zugriff» und «Stimmen: Gelesen») und den Namen der Stimme aus «Meine Stimmen», z. B. Felix. Ist das Guthaben aufgebraucht, nimmt Jarvis automatisch die Handy-Stimme."))
+        box.addView(hint("API-Schlüssel (elevenlabs.io → Entwickler → API-Schlüssel; Rechte: «Text zu Sprache: Zugriff» und «Stimmen: Gelesen») und den Namen der Stimme aus «Meine Stimmen», z. B. Felix. Ist das Guthaben aufgebraucht, gilt die Einstellung unter «Handy-Stimme». Leer lassen = nur Weckton."))
         val elKey = EditText(this).apply { hint = "ElevenLabs API-Schlüssel"; setText(Prefs.elKey(this@MainActivity)); setSingleLine() }
         val elVoice = EditText(this).apply { hint = "Stimmen-ID oder Name, z. B. Felix"; setText(Prefs.elVoice(this@MainActivity)); setSingleLine() }
         box.addView(elKey); box.addView(elVoice)
@@ -258,6 +274,32 @@ class MainActivity : Activity() {
         ActionLog.listener = { refresh() }
         McpHub.ensure(this); Briefing.schedule(this)
         refresh()
+        checkTunnel()
+    }
+
+    private fun checkTunnel() {
+        Thread {
+            try { TunnelCheck.run(this) } catch (e: Exception) { ActionLog.add("Tunnel-Prüfung: ${e.message}") }
+            runOnUiThread { if (!isDestroyed) refresh() }
+        }.start()
+    }
+
+    /** Offene To-dos und die heute erledigten (durchgestrichen, lassen sich zurückholen). */
+    private fun showTodos() {
+        val store = Store.get(this)
+        val list = store.openTodos() + store.doneSince(DayInfo.startOfDay(System.currentTimeMillis()))
+        todoBox.removeAllViews()
+        if (list.isEmpty()) todoBox.addView(hint("Nichts offen. Claude trägt hier die wichtigsten To-dos aus dem Briefing ein."))
+        list.forEach { t ->
+            todoBox.addView(android.widget.CheckBox(this).apply {
+                text = t.text
+                textSize = 16f
+                setTextColor(if (t.done > 0) Color.parseColor("#777777") else dark)
+                if (t.done > 0) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                isChecked = t.done > 0
+                setOnCheckedChangeListener { _, on -> store.setTodoDone(t.id, on); todoBox.post { showTodos() } }
+            })
+        }
     }
 
     override fun onPause() {
@@ -272,15 +314,22 @@ class MainActivity : Activity() {
         val lines = listOf(
             "${mark(svc != null)} Bedienungshilfe ${if (svc != null) "eingeschaltet" else "aus – unter 1 einschalten"}",
             "${mark(server)} MCP-Server ${if (server) "läuft (Port ${Prefs.PORT})" else "läuft nicht"}",
-            "${mark(Prefs.tunnelUrl(this).isNotEmpty())} Tunnel-Adresse ${if (Prefs.tunnelUrl(this).isNotEmpty()) "gespeichert" else "fehlt – unter 2"}",
+            TunnelCheck.statusLine(this),
             "${mark(Contacts.canRead(this))} Kontakte",
             "${mark(ContactPhoto.canWrite(this) && ContactPhoto.canReadImages(this))} Kontaktbilder ändern (Fotos + Kontakte)",
             "${mark(NotificationListener.hasAccess(this))} Benachrichtigungen (Mitschreiben: ${try { Store.get(this).count() } catch (_: Exception) { 0 }} gespeichert)",
             "${mark(DayInfo.canReadCalendar(this))} Kalender",
             "⏰ ${Briefing.nextText(this)}",
-            if (Prefs.paused(this)) "⏸ PAUSIERT – Claude kann nichts tun" else "▶ Bereit für Aufträge von Claude",
+            when {
+                Prefs.paused(this) -> "⏸ PAUSIERT – Claude kann nichts tun"
+                server && TunnelCheck.state(this) == TunnelRules.State.OK -> "▶ Bereit für Aufträge von Claude"
+                else -> "⚠ Noch nicht bereit – Claude erreicht dein Handy nicht"
+            },
+            "Version ${Apps.versionName(this)}",
         )
         status.text = lines.joinToString("\n")
+        tunnelCmd.text = cmd()
+        showTodos()
         val url = Prefs.connectorUrl(this)
         connector.text = if (url.isEmpty()) "(erscheint, sobald die Tunnel-Adresse gespeichert ist)" else url
         log.text = ActionLog.text()

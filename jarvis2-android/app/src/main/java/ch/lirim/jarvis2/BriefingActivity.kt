@@ -67,13 +67,16 @@ class BriefingActivity : Activity(), TextToSpeech.OnInitListener {
             addView(body)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         })
+        box.addView(button("In Claude anhören", true) { stopAll(); openClaude() }.apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(60)).apply { bottomMargin = dp(8) }
+        })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(button("In Claude anhören", true) { stopAll(); openClaude() })
         row.addView(button("Stopp") { stopAll(); finish() })
         row.addView(button("Nochmals") { speak() })
         row.addView(button("10 Min.") { snooze() })
         box.addView(row)
-        setContentView(box)
+        // Rahmen hält Abstand zu Status- und Navigationsleiste
+        setContentView(android.widget.FrameLayout(this).apply { fitsSystemWindows = true; setBackgroundColor(dark); addView(box) })
 
         getSystemService(NotificationManager::class.java).cancel(Briefing.NOTIF_ID)
         tts = Voice.create(this, this)
@@ -142,6 +145,11 @@ class BriefingActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun openClaude() {
+        val chat = Prefs.claudeChat(this)
+        if (chat.isNotEmpty()) try {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(chat)).setPackage("com.anthropic.claude").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish(); return
+        } catch (_: android.content.ActivityNotFoundException) { ActionLog.add("Fester Claude-Chat liess sich nicht öffnen") }
         val i = packageManager.getLaunchIntentForPackage("com.anthropic.claude")
         if (i != null) startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else android.widget.Toast.makeText(this, "Claude-App nicht gefunden", android.widget.Toast.LENGTH_LONG).show()
         finish()

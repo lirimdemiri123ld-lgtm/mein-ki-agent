@@ -12,7 +12,7 @@ import java.util.Locale
  * Dauerhafter Speicher auf dem Handy: mitgeschriebene Nachrichten, Antworten/Gelesen-Markierungen und das Briefing.
  * Es wird nur Text gespeichert (keine Bilder) – rund 20 MB pro Jahr. Nichts wird automatisch gelöscht.
  */
-class Store private constructor(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "jarvis2.db", null, 1) {
+class Store private constructor(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "jarvis2.db", null, 2) {
 
     companion object {
         @Volatile private var inst: Store? = null
@@ -37,9 +37,48 @@ class Store private constructor(ctx: Context) : SQLiteOpenHelper(ctx.application
         db.execSQL("CREATE TABLE marks(id INTEGER PRIMARY KEY AUTOINCREMENT, time INTEGER, pkg TEXT, conv TEXT, art TEXT)")
         db.execSQL("CREATE INDEX marks_conv ON marks(pkg, conv)")
         db.execSQL("CREATE TABLE briefing(id INTEGER PRIMARY KEY, created INTEGER, text TEXT)")
+        createTodos(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    /** Ab Version 2 gibt es To-dos. Bestehende Nachrichten und Briefings bleiben unverändert. */
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createTodos(db)
+    }
+
+    private fun createTodos(db: SQLiteDatabase) =
+        db.execSQL("CREATE TABLE IF NOT EXISTS todos(id INTEGER PRIMARY KEY AUTOINCREMENT, created INTEGER, text TEXT, done INTEGER NOT NULL DEFAULT 0)")
+
+    // ------------------------------------------------------------------ To-dos (done = Zeitpunkt, 0 = offen)
+
+    data class Todo(val id: Long, val created: Long, val text: String, val done: Long)
+
+    /** Trägt ein To-do ein, ausser dasselbe steht schon offen auf der Liste. */
+    @Synchronized
+    fun addTodo(text: String): Boolean {
+        val t = text.trim().take(200)
+        if (t.isEmpty() || openTodos().any { it.text.equals(t, ignoreCase = true) }) return false
+        writableDatabase.insert("todos", null, ContentValues().apply { put("created", System.currentTimeMillis()); put("text", t) })
+        return true
+    }
+
+    @Synchronized
+    fun setTodoDone(id: Long, done: Boolean): Boolean = writableDatabase.update("todos",
+        ContentValues().apply { put("done", if (done) System.currentTimeMillis() else 0L) }, "id=?", arrayOf(id.toString())) > 0
+
+    private fun todos(where: String, vararg args: String): List<Todo> {
+        val out = ArrayList<Todo>()
+        readableDatabase.rawQuery("SELECT id,created,text,done FROM todos WHERE $where ORDER BY created, id", args).use { c ->
+            while (c.moveToNext()) out.add(Todo(c.getLong(0), c.getLong(1), c.getString(2), c.getLong(3)))
+        }
+        return out
+    }
+
+    fun openTodos(): List<Todo> = todos("done=0")
+    fun doneSince(ms: Long): List<Todo> = todos("CAST(done AS INTEGER)>=CAST(? AS INTEGER) AND done>0", ms.toString())
+
+    fun todosText(): String = openTodos().let { l ->
+        if (l.isEmpty()) "Keine offenen To-dos." else "Offene To-dos:\n" + l.joinToString("\n") { "[${it.id}] ${it.text} (seit ${t(it.created)})" }
+    }
 
     // ------------------------------------------------------------------ Schreiben
 
