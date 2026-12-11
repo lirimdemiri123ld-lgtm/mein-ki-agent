@@ -39,6 +39,7 @@ class JarvisService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         startMcp()
+        JarvisTile.refresh(this)
     }
 
     fun startMcp() {
@@ -92,6 +93,7 @@ class JarvisService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         instance = null
         mcp?.stop(); mcp = null
+        JarvisTile.refresh(this)
         return super.onUnbind(intent)
     }
 
