@@ -129,6 +129,8 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                 "tema" to p("string", "Tema e e-mailit, p.sh. 'Bewerbung als Verkäuferin'"),
                 "teksti" to p("string", "Teksti i e-mailit (zakonisht në gjermanisht për firmat në Zvicër)"),
                 "app" to en("Aplikacioni i e-mailit (opsional)", "gmail", "outlook", "zgjidh")), listOf("dokumentet")),
+        tool("dokumentet_ne_shkarkime", "Dokumentet për formularë online", "Kopjon dokumentet e aplikimit në dosjen Downloads › Jarvis-Aplikime, " +
+            "që dritarja e ngarkimit të faqeve të punës (jobs.ch, faqet e firmave) t'i gjejë. Përdore para se të plotësosh një formular online.", emptyMap()),
         tool("briefing_status", "Statusi i briefing-ut", "Tregon oraret e briefing-ut, briefing-un e ardhshëm dhe tekstin e ruajtur së fundi.", readOnly = true),
         tool("wecker_stellen", "Vendos alarmin", "Vendos një alarm (zgjues).",
             mapOf("stunde" to p("integer", "0–23"), "minute" to p("integer", "0–59"), "beschriftung" to p("string", "opsional")),
@@ -275,6 +277,7 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                         (if (files.size < names.size) " (disa emra nuk u gjetën)" else "") + ". Ende NUK është dërguar.", 2500)
                 }
             }
+            "dokumentet_ne_shkarkime" -> ToolResult(Docs.publishAll(ctx))
             "briefing_status" -> {
                 val b = Store.get(ctx).briefing()
                 ToolResult("Oraret: E hënë–e premte ${Prefs.briefWerktag(ctx).ifBlank { "fikur" }}, e shtunë ${Prefs.briefSamstag(ctx).ifBlank { "fikur" }}, " +

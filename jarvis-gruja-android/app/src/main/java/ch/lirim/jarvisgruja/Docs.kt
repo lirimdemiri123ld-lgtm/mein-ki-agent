@@ -9,6 +9,9 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import android.content.ContentValues
+import android.os.Environment
+import android.provider.MediaStore
 import android.util.Base64
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -58,6 +61,49 @@ object Docs {
         }
         c.contentResolver.openInputStream(uri)!!.use { input -> target.outputStream().use { input.copyTo(it) } }
         return target.name
+    }
+
+
+    fun mime(f: File): String {
+        val n = f.name.lowercase()
+        return when {
+            n.endsWith(".pdf") -> "application/pdf"
+            n.endsWith(".jpg") || n.endsWith(".jpeg") -> "image/jpeg"
+            n.endsWith(".png") -> "image/png"
+            n.endsWith(".docx") -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            else -> "application/octet-stream"
+        }
+    }
+
+    const val PUBLIC_DIR = "Jarvis-Aplikime"
+
+    /** Kopiert ein Dokument nach Download/Jarvis-Aplikime, damit Upload-Dialoge (jobs.ch usw.) es finden. */
+    fun publish(c: Context, f: File): Boolean {
+        val rel = Environment.DIRECTORY_DOWNLOADS + "/" + PUBLIC_DIR + "/"
+        val coll = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        c.contentResolver.query(coll, arrayOf(MediaStore.MediaColumns._ID),
+            MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + "=?",
+            arrayOf(rel, f.name), null)?.use { if (it.moveToFirst()) return false }
+        val v = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, f.name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime(f))
+            put(MediaStore.MediaColumns.RELATIVE_PATH, rel)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val u = c.contentResolver.insert(coll, v) ?: return false
+        c.contentResolver.openOutputStream(u)!!.use { out -> f.inputStream().use { it.copyTo(out) } }
+        v.clear(); v.put(MediaStore.MediaColumns.IS_PENDING, 0)
+        c.contentResolver.update(u, v, null, null)
+        return true
+    }
+
+    fun publishAll(c: Context): String {
+        val l = list(c)
+        if (l.isEmpty()) return describe(c)
+        var n = 0
+        for (f in l) try { if (publish(c, f)) n++ } catch (_: Exception) {}
+        return "Dokumentet janë në dosjen «Shkarkime (Downloads) › $PUBLIC_DIR» ($n të reja kopjuara, ${l.size} gjithsej). " +
+            "Në dritaren e ngarkimit të një faqeje pune: «Dateien/Durchsuchen» → menyja ☰ ose «Downloads» → $PUBLIC_DIR → zgjidh skedarin."
     }
 
     fun describe(c: Context): String {

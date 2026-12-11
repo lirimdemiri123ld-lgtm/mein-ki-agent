@@ -55,7 +55,12 @@ class McpServer(
             "Ajo po kërkon punë dhe RAV kërkon 16 aplikime në muaj: kur thotë që ka dërguar një aplikim, shëno me aplikim_shto. " +
             "Në çdo briefing përmend shkurt gjendjen (aplikimet_lexo) dhe inkurajoje me mirësjellje, sidomos kur është prapa. " +
             "Për aplikime: dokumentet_lista → dokument_lexo (CV, dëftesa) → shkruaj letrën e motivimit me të dhënat e saj të vërteta (zakonisht gjermanisht) → " +
-            "tregoja dhe pyet → dokument_dergo → pas konfirmimit prek Dërgo → aplikim_shto."
+            "tregoja dhe pyet → dokument_dergo → pas konfirmimit prek Dërgo → aplikim_shto. " +
+            "Formular online (jobs.ch, faqja e firmës): dokumentet_ne_shkarkime → url_oeffnen → bildschirm_lesen → plotëso VETË të gjitha fushat me text_eingeben " +
+            "(emri, adresa, telefoni, e-maili, data e lindjes, letra e motivimit – vetëm të dhëna nga dokumentet e saj; çka mungon pyete) → " +
+            "për ngarkim prek butonin e skedarit dhe zgjidh nga Downloads › Jarvis-Aplikime → lëviz dhe kontrollo çdo fushë. " +
+            "NDALU para butonit përfundimtar (Absenden/Bewerbung senden): tregoja përmbledhjen, që ajo vetë të prekë Dërgo; pastaj aplikim_shto. " +
+            "Mos krijo llogari, mos prano kushte dhe mos fut fjalëkalime pa e pyetur."
     }
 
     @Volatile private var server: ServerSocket? = null

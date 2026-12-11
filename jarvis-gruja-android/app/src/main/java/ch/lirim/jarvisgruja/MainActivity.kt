@@ -447,7 +447,8 @@ class MainActivity : Activity() {
         data.clipData?.let { c -> for (i in 0 until c.itemCount) uris.add(c.getItemAt(i).uri) } ?: data.data?.let { uris.add(it) }
         var ok = 0
         for (u in uris) {
-            try { val n = Docs.import(this, u); ActionLog.add("Dokument: $n"); ok++ }
+            try { val n = Docs.import(this, u); ActionLog.add("Dokument: $n"); ok++
+                try { Docs.find(this, n)?.let { Docs.publish(this, it) } } catch (_: Exception) {} }
             catch (e: Exception) { toast(e.message ?: "Gabim") }
         }
         if (ok > 0) toast("U ngarkuan $ok dokument(e).")
