@@ -1,0 +1,56 @@
+name: Jarvis Gruja (albanisch) bauen
+
+on:
+  push:
+    branches: [jarvis-gruja]
+    paths:
+      - 'jarvis-gruja-android/**'
+      - '.github/workflows/jarvis-gruja-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Unit-Tests (MCP-Protokoll)
+        working-directory: jarvis-gruja-android
+        run: gradle testReleaseUnitTest --no-daemon -q
+
+      - name: APK bauen
+        working-directory: jarvis-gruja-android
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon 2>&1 | tee build.log
+
+      - name: Fehler anzeigen
+        if: failure()
+        run: |
+          grep -E "^e: |error:|What went wrong|Could not|> " jarvis-gruja-android/build.log | head -40 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+
+      - name: Als Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp jarvis-gruja-android/app/build/outputs/apk/release/app-release.apk JarvisGruja.apk
+          gh release delete jarvis-gruja-latest -y --cleanup-tag || true
+          gh release create jarvis-gruja-latest JarvisGruja.apk \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "Jarvis (shqip) – versioni më i ri" \
+            --notes "Build ${{ github.run_number }}. Auf dem Handy öffnen, JarvisGruja.apk herunterladen und installieren. Albanische Version für Gruja."

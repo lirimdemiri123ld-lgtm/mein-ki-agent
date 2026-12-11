@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Jarvis</string>
+    <string name="acc_description">Jarvis kryen urdhrat që i jep Claude-it në aplikacionin Claude: hap aplikacione, lexon ekranin, prek dhe shkruan. Aplikacionet e bankës dhe pagesave janë të bllokuara. Kur e fik, ndalon menjëherë çdo qasje.</string>
+</resources>
