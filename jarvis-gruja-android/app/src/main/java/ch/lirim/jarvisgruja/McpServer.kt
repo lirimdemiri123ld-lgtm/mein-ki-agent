@@ -60,7 +60,10 @@ class McpServer(
             "(emri, adresa, telefoni, e-maili, data e lindjes, letra e motivimit – vetëm të dhëna nga dokumentet e saj; çka mungon pyete) → " +
             "për ngarkim prek butonin e skedarit dhe zgjidh nga Downloads › Jarvis-Aplikime → lëviz dhe kontrollo çdo fushë. " +
             "NDALU para butonit përfundimtar (Absenden/Bewerbung senden): tregoja përmbledhjen, që ajo vetë të prekë Dërgo; pastaj aplikim_shto. " +
-            "Mos krijo llogari, mos prano kushte dhe mos fut fjalëkalime pa e pyetur."
+            "Mund të shkruash në faqe interneti (Chrome, formularë) me text_eingeben – mos thuaj kurrë që nuk mundesh pa provuar. " +
+            "Nëse dështon: prek fushën me tippen ose tippen_xy, pastaj text_eingeben pa id; provo edhe screenshot për koordinatat. " +
+            "Mos krijo llogari pa e pyetur, mos prano kushte pa e pyetur; fjalëkalimin e zgjedh dhe e shkruan VETËM ajo – " +
+            "plotëso të gjitha fushat e tjera (emri, e-maili, adresa) dhe ndalu te fjalëkalimi."
     }
 
     @Volatile private var server: ServerSocket? = null

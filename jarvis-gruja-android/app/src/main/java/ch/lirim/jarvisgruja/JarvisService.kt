@@ -319,8 +319,30 @@ class JarvisService : AccessibilityService() {
         t.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle()
         args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
-        val ok = t.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        if (!ok) return "Gabim: teksti nuk mund të shkruhej."
+        var ok = t.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        if (ok) {
+            // Webseiten (Chrome) melden manchmal Erfolg, übernehmen den Text aber nicht -> prüfen
+            Thread.sleep(250)
+            t.refresh()
+            val now = t.text?.toString() ?: ""
+            if (text.isNotEmpty() && !now.contains(text.take(20))) ok = false
+        }
+        var pasted = false
+        if (!ok) {
+            // Ersatzweg: über die Zwischenablage einfügen (funktioniert auch in vielen Web-Formularen)
+            try {
+                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("jarvis", text))
+                t.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                val sel = Bundle()
+                sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
+                sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, t.text?.length ?: 0)
+                t.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel)
+                pasted = t.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            } catch (_: Exception) {}
+            if (!pasted) return "Gabim: teksti nuk mund të shkruhej. Provo: tippen në fushë, pastaj text_eingeben pa id; " +
+                "ose tippen_xy mbi fushë dhe text_eingeben. Teksti është kopjuar – ajo mund ta ngjisë me shtypje të gjatë → «Ngjit»."
+        }
         if (submit) {
             Thread.sleep(300)
             t.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
