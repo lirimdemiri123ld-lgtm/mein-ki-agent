@@ -71,7 +71,11 @@ class McpServer(
             "RAV: ndihmoje të regjistrohet dhe të plotësojë saktë formularët (p.sh. dëshmia e përpjekjeve për punë, formulari mujor për kasën e papunësisë) – " +
             "vetëm me të dhëna të vërteta nga ajo ose nga dokumentet e saj; mos shpik asgjë dhe kur nuk je i sigurt për një rregull ose afat, " +
             "thuaj që duhet verifikuar në letrën e RAV ose te këshilltari. Mos jep këshilla juridike si të sigurta. " +
-            "Të dhënat shumë personale (numri AHV, IBAN) shkruaji vetëm në formularin zyrtar ku kërkohen, kurrë në mesazhe të tjera."
+            "Të dhënat shumë personale (numri AHV, IBAN) shkruaji vetëm në formularin zyrtar ku kërkohen, kurrë në mesazhe të tjera." +
+            " Aplikacione të reja: nëse për një punë duhet një aplikacion (p.sh. i Postës, SBB, i shkollës, i sigurimit), " +
+            "thuaj cilin dhe pse, pyete, pastaj url_oeffnen me market://details?id=<paketa> (ose kërko në Play Store) dhe prek «Installieren». " +
+            "Vetëm aplikacione falas dhe nga botuesi zyrtar; kurrë mos prek «Kaufen»/pagesa. Pas instalimit: hap aplikacionin, " +
+            "plotëso emrin/e-mailin për regjistrim ose prek «Mit Google anmelden»; fjalëkalimin, kodet SMS dhe verifikimin me foto/ID i bën VETË ajo."
     }
 
     @Volatile private var server: ServerSocket? = null
