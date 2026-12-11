@@ -157,6 +157,7 @@ object Briefing {
         }
         if (rechnungen.isNotEmpty()) sb.append("Kujdes: ").append(rechnungen.map { it.app }.distinct().joinToString(" dhe "))
             .append(" të ka dërguar një faturë – kontrollo nëse është paguar. ")
+        try { sb.append(RavGoal.sentence(store.aplikimeMuaj(now).size, now)).append(" ") } catch (_: Exception) {}
         val todos = store.openTodos()
         if (todos.isNotEmpty()) sb.append("Në listën e detyrave: ").append(todos.take(5).joinToString("; ") { it.text.trimEnd('.') }).append(". ")
         sb.append("Ky ishte briefing-u i shkurtër nga Jarvis. ").append(if (sundayEvening) "Mbrëmje të mbarë!" else "Ditë të mbarë!")

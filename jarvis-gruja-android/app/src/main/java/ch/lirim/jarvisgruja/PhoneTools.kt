@@ -105,6 +105,30 @@ class PhoneTools(private val ctx: Context) : ToolHost {
             mapOf("todos" to strings("Për çdo detyrë një fjali e shkurtër")), listOf("todos")),
         tool("todo_erledigt", "Shëno detyrën si të kryer", "Shënon një detyrë si të kryer. Vetëm kur ajo thotë që është kryer.",
             mapOf("id" to p("integer", "Numri nga todos_lesen")), listOf("id")),
+        tool("aplikim_shto", "Shëno aplikimin (RAV)", "Shënon një aplikim për punë të dërguar (RAV kërkon 16 në muaj). " +
+            "Përdore kur ajo thotë që ka dërguar një aplikim, ose kur sheh qartë në historik që është dërguar një aplikim (konfirmim nga firma, jobs.ch etj.) – atëherë pyet fillimisht.",
+            mapOf("firma" to p("string", "Firma dhe/ose pozita, p.sh. 'Coop – shitëse'"),
+                "data" to p("string", "Opsionale: data si DD.MM.YYYY nëse nuk është sot")), listOf("firma")),
+        tool("aplikimet_lexo", "Aplikimet (RAV)", "Tregon sa aplikime janë dërguar këtë muaj nga 16, sa mbeten dhe listën. " +
+            "Përfshije GJITHMONË në çdo briefing (një fjali), sidomos kur është prapa.",
+            mapOf("muaji_kaluar" to p("boolean", "true = muaji i kaluar (p.sh. për formularin e RAV)")), readOnly = true),
+        tool("aplikim_fshij", "Fshi aplikimin", "Fshin një aplikim të shënuar gabimisht.",
+            mapOf("id" to p("integer", "Numri nga aplikimet_lexo")), listOf("id")),
+        tool("dokumentet_lista", "Dokumentet për aplikime", "Liston dokumentet që ajo ka ngarkuar në Jarvis për aplikime: CV, dëftesa pune, diploma, certifikata. " +
+            "Përdore para çdo aplikimi ose letre motivimi.", readOnly = true),
+        tool("dokument_lexo", "Lexo dokumentin", "Kthen faqet e një dokumenti (PDF ose foto) si imazhe, që t'i lexosh: p.sh. CV-në për të shkruar një letër motivimi " +
+            "me të dhënat e saj të vërteta (emri, adresa, përvoja, gjuhët). Mos shpik asgjë që nuk është në dokumente.",
+            mapOf("emri" to p("string", "Emri i dokumentit ose pjesë e tij, p.sh. 'CV' ose 'Lebenslauf'"),
+                "nga_faqja" to p("integer", "Nga cila faqe, standard 1"),
+                "faqe" to p("integer", "Sa faqe, standard 3, maks. 5")), listOf("emri"), readOnly = true),
+        tool("dokument_dergo", "Dërgo dokumentet (e-mail)", "Hap një e-mail të ri në telefon me dokumentet e zgjedhura si shtojca, marrësin, temën dhe tekstin. " +
+            "NUK dërgohet automatikisht: pas kësaj lexo ekranin, tregoji përmbledhjen dhe pyete nëse ta dërgosh; vetëm pas «po» prek Dërgo. " +
+            "Pas dërgimit shëno aplikimin me aplikim_shto.",
+            mapOf("dokumentet" to strings("Emrat e dokumenteve nga dokumentet_lista"),
+                "per" to p("string", "Adresa e e-mailit të marrësit"),
+                "tema" to p("string", "Tema e e-mailit, p.sh. 'Bewerbung als Verkäuferin'"),
+                "teksti" to p("string", "Teksti i e-mailit (zakonisht në gjermanisht për firmat në Zvicër)"),
+                "app" to en("Aplikacioni i e-mailit (opsional)", "gmail", "outlook", "zgjidh")), listOf("dokumentet")),
         tool("briefing_status", "Statusi i briefing-ut", "Tregon oraret e briefing-ut, briefing-un e ardhshëm dhe tekstin e ruajtur së fundi.", readOnly = true),
         tool("wecker_stellen", "Vendos alarmin", "Vendos një alarm (zgjues).",
             mapOf("stunde" to p("integer", "0–23"), "minute" to p("integer", "0–59"), "beschriftung" to p("string", "opsional")),
@@ -180,7 +204,8 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                     if (!NotificationListener.hasAccess(ctx)) "\n(Shënim: qasja te njoftimet nuk është lejuar – duhet lejuar në Jarvis.)" else ""
             )
             "verlauf_abfragen" -> verlauf(args)
-            "offene_unterhaltungen" -> ToolResult(offene(args.int("tage", 3).coerceIn(1, 60)).text + "\n\n" + Store.get(ctx).todosText())
+            "offene_unterhaltungen" -> ToolResult(offene(args.int("tage", 3).coerceIn(1, 60)).text + "\n\n" + Store.get(ctx).todosText() +
+                "\n\n" + RavGoal.sentence(Store.get(ctx).aplikimeMuaj().size, System.currentTimeMillis()))
             "kalender_lesen" -> ToolResult(DayInfo.eventsText(ctx, args.int("tage", 1), args.bool("ab_morgen")))
             "briefing_speichern" -> {
                 val t = args.str("text").trim()
@@ -203,6 +228,52 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                 val todo = store.openTodos().firstOrNull { it.id == args.long("id", -1) }
                 if (todo == null) ToolResult("Gabim: nuk ka detyrë të hapur me këtë numër.\n${store.todosText()}", isError = true)
                 else { store.setTodoDone(todo.id, true); ToolResult("U krye: ${todo.text}\n${store.todosText()}") }
+            }
+            "aplikim_shto" -> {
+                val firma = args.str("firma").trim()
+                if (firma.isEmpty() || firma == "null") ToolResult("Gabim: mungon firma.", isError = true)
+                else {
+                    val d = args.str("data").trim()
+                    val time = Regex("^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})$").find(d)?.destructured?.let { (dd, mm, yy) ->
+                        java.util.Calendar.getInstance().apply { set(yy.toInt(), mm.toInt() - 1, dd.toInt(), 12, 0, 0) }.timeInMillis
+                    } ?: System.currentTimeMillis()
+                    val store = Store.get(ctx)
+                    store.addAplikim(firma, time)
+                    ActionLog.add("Aplikim: $firma")
+                    ToolResult("U shënua: $firma.\n" + RavGoal.sentence(store.aplikimeMuaj().size, System.currentTimeMillis()))
+                }
+            }
+            "aplikimet_lexo" -> ToolResult(aplikimeText(args.bool("muaji_kaluar")))
+            "aplikim_fshij" -> {
+                val ok = Store.get(ctx).removeAplikim(args.long("id", -1))
+                if (!ok) ToolResult("Gabim: nuk ka aplikim me këtë numër.\n" + aplikimeText(false), isError = true)
+                else ToolResult("U fshi.\n" + aplikimeText(false))
+            }
+            "dokumentet_lista" -> ToolResult(Docs.describe(ctx))
+            "dokument_lexo" -> {
+                val f = Docs.find(ctx, args.str("emri"))
+                if (f == null) ToolResult("Gabim: dokumenti nuk u gjet.\n" + Docs.describe(ctx), isError = true)
+                else try {
+                    val from = args.int("nga_faqja", 1).coerceAtLeast(1)
+                    val imgs = Docs.pages(f, from, args.int("faqe", 3).coerceIn(1, 5))
+                    val total = if (Docs.isPdf(f)) Docs.pageCount(f) else 1
+                    ToolResult("${f.name}: faqet $from–${from + imgs.size - 1} nga $total.", images = imgs)
+                } catch (e: Exception) { ToolResult("Gabim: ${e.message}", isError = true) }
+            }
+            "dokument_dergo" -> {
+                val names = args.strs("dokumentet")
+                val files = names.mapNotNull { Docs.find(ctx, it) }.distinct()
+                if (files.isEmpty()) ToolResult("Gabim: asnjë dokument nuk u gjet.\n" + Docs.describe(ctx), isError = true)
+                else {
+                    val pkg = when (args.str("app")) {
+                        "gmail" -> "com.google.android.gm"
+                        "outlook" -> "com.microsoft.office.outlook"
+                        else -> null
+                    }?.takeIf { ctx.packageManager.getLaunchIntentForPackage(it) != null }
+                    ctx.startActivity(Docs.shareIntent(ctx, files, args.str("per"), args.str("tema"), args.str("teksti"), pkg))
+                    after("E-maili u hap me shtojcat: ${files.joinToString(", ") { it.name }}" +
+                        (if (files.size < names.size) " (disa emra nuk u gjetën)" else "") + ". Ende NUK është dërguar.", 2500)
+                }
             }
             "briefing_status" -> {
                 val b = Store.get(ctx).briefing()
@@ -229,6 +300,16 @@ class PhoneTools(private val ctx: Context) : ToolHost {
             }
             else -> ToolResult("Gabim: mjet i panjohur: $name", isError = true)
         }
+    }
+
+    private fun aplikimeText(lastMonth: Boolean): String {
+        val now = System.currentTimeMillis()
+        val ref = if (lastMonth) RavGoal.month(now).first - 1 else now
+        val (from, to) = RavGoal.month(ref)
+        val list = Store.get(ctx).aplikime(from, to)
+        val fmt = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMAN)
+        val head = if (lastMonth) "Muaji i kaluar: ${list.size} nga ${RavGoal.TARGET} aplikime." else RavGoal.sentence(list.size, now)
+        return head + if (list.isEmpty()) "" else "\n" + list.joinToString("\n") { "[${it.id}] ${fmt.format(java.util.Date(it.time))} · ${it.firma}" }
     }
 
     private fun verlauf(args: JMap): ToolResult {

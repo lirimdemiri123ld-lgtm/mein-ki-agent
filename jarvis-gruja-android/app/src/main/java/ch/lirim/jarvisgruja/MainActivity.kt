@@ -39,6 +39,8 @@ class MainActivity : Activity() {
     private lateinit var bSo: EditText
 
     private lateinit var todoBox: LinearLayout
+    private lateinit var ravText: TextView
+    private lateinit var docsText: TextView
     private lateinit var tunnelCmd: TextView
 
     private fun cmd() = TunnelRules.command(Prefs.tunnelUrl(this), Prefs.PORT)
@@ -81,6 +83,44 @@ class MainActivity : Activity() {
         section(box, "Detyrat e mia")
         todoBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         box.addView(todoBox)
+
+        section(box, "Aplikimet për RAV (16 në muaj)")
+        ravText = TextView(this).apply { textSize = 15f; setTextColor(dark); setPadding(0, dp(2), 0, dp(6)) }
+        box.addView(ravText)
+        val ravFirma = EditText(this).apply { hint = "Firma / pozita, p.sh. Coop – shitëse"; setSingleLine() }
+        box.addView(ravFirma)
+        box.addView(button("+ Shëno aplikimin e dërguar") {
+            val f = ravFirma.text.toString().trim()
+            if (f.isEmpty()) { toast("Shkruaj firmën ose pozitën."); return@button }
+            Store.get(this).addAplikim(f); ActionLog.add("Aplikim: $f")
+            ravFirma.setText(""); refresh(); toast("U shënua.")
+        })
+        box.addView(hint("Mund t'i thuash edhe Claude-it: «Sot dërgova një aplikim te Migros.» Claude e shënon vetë dhe të kujton në briefing sa mbeten."))
+
+        section(box, "Dokumentet për aplikime")
+        box.addView(hint("Ngarko një herë CV-në (Lebenslauf), dëftesat e punës (Arbeitszeugnisse), diplomat dhe certifikatat (PDF ose foto). Claude i lexon kur shkruan një letër motivimi dhe i bashkëngjit kur dërgon aplikimin. Ruhen vetëm në telefon."))
+        docsText = TextView(this).apply { textSize = 14f; setTextColor(dark); setPadding(0, dp(2), 0, dp(6)) }
+        box.addView(docsText)
+        box.addView(button("Ngarko dokumente") {
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+            @Suppress("DEPRECATION") startActivityForResult(i, 77)
+        })
+        box.addView(button("Fshi një dokument", secondary = true) {
+            val l = Docs.list(this)
+            if (l.isEmpty()) { toast("Nuk ka dokumente."); return@button }
+            AlertDialog.Builder(this).setTitle("Cilin dokument ta fshij?")
+                .setItems(l.map { it.name }.toTypedArray()) { _, i ->
+                    AlertDialog.Builder(this).setMessage("Ta fshij «${l[i].name}»?")
+                        .setPositiveButton("Fshi") { _, _ -> l[i].delete(); ActionLog.add("U fshi: ${l[i].name}"); refresh() }
+                        .setNegativeButton("Anulo", null).show()
+                }.setNegativeButton("Anulo", null).show()
+        })
 
         section(box, "1  Lejo qasjen")
         box.addView(button("Ndiz ndihmën e qasjes (Bedienungshilfe)") {
@@ -280,6 +320,12 @@ class MainActivity : Activity() {
         showTodos()
         val url = Prefs.connectorUrl(this)
         connector.text = if (url.isEmpty()) "(shfaqet pasi të ruash adresën e ngrok)" else url
+        ravText.text = try {
+            val l = Store.get(this).aplikimeMuaj()
+            RavGoal.sentence(l.size, System.currentTimeMillis()) +
+                (if (l.isEmpty()) "" else "\n" + l.take(5).joinToString("\n") { "• " + it.firma })
+        } catch (_: Exception) { "" }
+        docsText.text = Docs.list(this).let { l -> if (l.isEmpty()) "Ende nuk ka dokumente." else l.joinToString("\n") { "📄 " + it.name } }
         log.text = ActionLog.text()
     }
 
@@ -392,6 +438,21 @@ class MainActivity : Activity() {
     }
 
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 77 || resultCode != RESULT_OK || data == null) return
+        val uris = ArrayList<android.net.Uri>()
+        data.clipData?.let { c -> for (i in 0 until c.itemCount) uris.add(c.getItemAt(i).uri) } ?: data.data?.let { uris.add(it) }
+        var ok = 0
+        for (u in uris) {
+            try { val n = Docs.import(this, u); ActionLog.add("Dokument: $n"); ok++ }
+            catch (e: Exception) { toast(e.message ?: "Gabim") }
+        }
+        if (ok > 0) toast("U ngarkuan $ok dokument(e).")
+        refresh()
+    }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)

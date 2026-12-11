@@ -13,7 +13,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** Ergebnis eines Werkzeugs: Text und optional ein Bild (JPEG, Base64). */
-class ToolResult(val text: String, val imageB64: String? = null, val isError: Boolean = false)
+class ToolResult(val text: String, val imageB64: String? = null, val isError: Boolean = false, val images: List<String> = emptyList())
 
 /** Das, was der MCP-Server von der App braucht. Ohne Android-Abhängigkeit, damit es auf dem PC testbar ist. */
 interface ToolHost {
@@ -51,7 +51,11 @@ class McpServer(
             "Kur thotë «Më lexo briefing-un» (ose diçka të ngjashme): thirr briefing_status dhe lexoje tekstin e ruajtur " +
             "fjalë për fjalë si përgjigje – pa hyrje, pa përmbledhje. Nëse nuk ka të ruajtur për sot, " +
             "përgatit vetë një nga verlauf_abfragen, offene_unterhaltungen dhe kalender_lesen. " +
-            "Detyrat: todos_lesen, todos_hinzufuegen, todo_erledigt. Kur thotë që diçka është kryer, shënoje me todo_erledigt."
+            "Detyrat: todos_lesen, todos_hinzufuegen, todo_erledigt. Kur thotë që diçka është kryer, shënoje me todo_erledigt. " +
+            "Ajo po kërkon punë dhe RAV kërkon 16 aplikime në muaj: kur thotë që ka dërguar një aplikim, shëno me aplikim_shto. " +
+            "Në çdo briefing përmend shkurt gjendjen (aplikimet_lexo) dhe inkurajoje me mirësjellje, sidomos kur është prapa. " +
+            "Për aplikime: dokumentet_lista → dokument_lexo (CV, dëftesa) → shkruaj letrën e motivimit me të dhënat e saj të vërteta (zakonisht gjermanisht) → " +
+            "tregoja dhe pyet → dokument_dergo → pas konfirmimit prek Dërgo → aplikim_shto."
     }
 
     @Volatile private var server: ServerSocket? = null
@@ -277,6 +281,7 @@ class McpServer(
         host.log((if (r.isError) "✗ " else "✓ ") + r.text.lineSequence().firstOrNull().orEmpty().take(90))
         val content = mutableListOf<Any?>(jobj("type" to "text", "text" to r.text))
         if (r.imageB64 != null) content.add(jobj("type" to "image", "data" to r.imageB64, "mimeType" to "image/jpeg"))
+        r.images.forEach { content.add(jobj("type" to "image", "data" to it, "mimeType" to "image/jpeg")) }
         return jobj("content" to content, "isError" to r.isError)
     }
 

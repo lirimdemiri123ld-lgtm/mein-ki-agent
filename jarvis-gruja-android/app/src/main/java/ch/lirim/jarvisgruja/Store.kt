@@ -12,7 +12,7 @@ import java.util.Locale
  * Dauerhafter Speicher auf dem Handy: mitgeschriebene Nachrichten, Antworten/Gelesen-Markierungen und das Briefing.
  * Es wird nur Text gespeichert (keine Bilder) – rund 20 MB pro Jahr. Nichts wird automatisch gelöscht.
  */
-class Store private constructor(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "jarvis2.db", null, 2) {
+class Store private constructor(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "jarvis2.db", null, 3) {
 
     companion object {
         @Volatile private var inst: Store? = null
@@ -38,11 +38,41 @@ class Store private constructor(ctx: Context) : SQLiteOpenHelper(ctx.application
         db.execSQL("CREATE INDEX marks_conv ON marks(pkg, conv)")
         db.execSQL("CREATE TABLE briefing(id INTEGER PRIMARY KEY, created INTEGER, text TEXT)")
         createTodos(db)
+        createAplikime(db)
     }
 
     /** Ab Version 2 gibt es To-dos. Bestehende Nachrichten und Briefings bleiben unverändert. */
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createTodos(db)
+        if (oldVersion < 3) createAplikime(db)
+    }
+
+    private fun createAplikime(db: SQLiteDatabase) =
+        db.execSQL("CREATE TABLE IF NOT EXISTS aplikime(id INTEGER PRIMARY KEY AUTOINCREMENT, time INTEGER, firma TEXT)")
+
+    // ------------------------------------------------------------------ Bewerbungen fürs RAV (Ziel: 16 pro Monat)
+
+    data class Aplikim(val id: Long, val time: Long, val firma: String)
+
+    @Synchronized
+    fun addAplikim(firma: String, time: Long = System.currentTimeMillis()): Long =
+        writableDatabase.insert("aplikime", null, ContentValues().apply { put("time", time); put("firma", firma.trim().take(150)) })
+
+    @Synchronized
+    fun removeAplikim(id: Long): Boolean = writableDatabase.delete("aplikime", "id=?", arrayOf(id.toString())) > 0
+
+    fun aplikime(from: Long, to: Long): List<Aplikim> {
+        val out = ArrayList<Aplikim>()
+        readableDatabase.rawQuery("SELECT id,time,firma FROM aplikime WHERE time>=? AND time<? ORDER BY time DESC",
+            arrayOf(from.toString(), to.toString())).use { c ->
+            while (c.moveToNext()) out.add(Aplikim(c.getLong(0), c.getLong(1), c.getString(2) ?: ""))
+        }
+        return out
+    }
+
+    fun aplikimeMuaj(now: Long = System.currentTimeMillis()): List<Aplikim> {
+        val (from, to) = RavGoal.month(now)
+        return aplikime(from, to)
     }
 
     private fun createTodos(db: SQLiteDatabase) =
