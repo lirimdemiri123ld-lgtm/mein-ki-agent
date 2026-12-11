@@ -212,7 +212,7 @@ class MainActivity : Activity() {
             else { Prefs.setClaudeChat(this, v); toast(if (v.isEmpty()) "Pa bisedë fikse." else "U ruajt. Provoje me «Provo briefing-un tani».") }
         })
         box.addView(button("Lejo kalendarin dhe njoftimet") {
-            requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.POST_NOTIFICATIONS), 2)
+            requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR, Manifest.permission.POST_NOTIFICATIONS), 2)
         })
         if (android.os.Build.VERSION.SDK_INT >= 34) box.addView(button("Lejo zgjuesin në ekranin e kyçur") {
             startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:$packageName")))
@@ -306,7 +306,7 @@ class MainActivity : Activity() {
             "${mark(Contacts.canRead(this))} Kontaktet",
             "${mark(ContactPhoto.canWrite(this) && ContactPhoto.canReadImages(this))} Fotot e kontakteve (foto + kontakte)",
             "${mark(NotificationListener.hasAccess(this))} Njoftimet (të regjistruara: ${try { Store.get(this).count() } catch (_: Exception) { 0 }})",
-            "${mark(DayInfo.canReadCalendar(this))} Kalendari",
+            "${mark(DayInfo.canReadCalendar(this) && CalendarWrite.canWrite(this))} Kalendari (lexim + shkrim)",
             "⏰ ${Briefing.nextText(this)}",
             when {
                 Prefs.paused(this) -> "⏸ NË PAUZË – Claude nuk mund të bëjë asgjë"

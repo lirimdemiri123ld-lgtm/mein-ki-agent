@@ -131,6 +131,18 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                 "app" to en("Aplikacioni i e-mailit (opsional)", "gmail", "outlook", "zgjidh")), listOf("dokumentet")),
         tool("dokumentet_ne_shkarkime", "Dokumentet për formularë online", "Kopjon dokumentet e aplikimit në dosjen Downloads › Jarvis-Aplikime, " +
             "që dritarja e ngarkimit të faqeve të punës (jobs.ch, faqet e firmave) t'i gjejë. Përdore para se të plotësosh një formular online.", emptyMap()),
+        tool("termin_shto", "Shto takim në kalendar", "Shton një takim në kalendarin e telefonit (Samsung/Google), me kujtesë një ditë më parë " +
+            "(dhe 2 orë më parë kur ka orë). Përdore për takime RAV, intervista pune, mjek, shkollë, afate (p.sh. dorëzimi i formularëve). " +
+            "Para se ta ruash, përsërit shkurt titullin, datën dhe orën; pyet vetëm nëse diçka mungon.",
+            mapOf("titulli" to p("string", "P.sh. 'RAV – bisedë me këshilltarin'"),
+                "data" to p("string", "DD.MM.YYYY"),
+                "ora" to p("string", "HH:MM; bosh = gjithë ditën (p.sh. afat)"),
+                "kohezgjatja_min" to p("integer", "Sa minuta, standard 60"),
+                "vendi" to p("string", "Adresa ose vendi (opsional)"),
+                "shenim" to p("string", "Çka duhet marrë me vete ose përgatitur (opsional)"),
+                "kujtese_dite" to p("integer", "Sa ditë më parë kujtesa, standard 1; 0 = pa")), listOf("titulli", "data")),
+        tool("termin_fshij", "Fshi takimin", "Fshin një takim që e ka krijuar Jarvis (numri nga termin_shto).",
+            mapOf("id" to p("integer", "Numri i takimit")), listOf("id")),
         tool("briefing_status", "Statusi i briefing-ut", "Tregon oraret e briefing-ut, briefing-un e ardhshëm dhe tekstin e ruajtur së fundi.", readOnly = true),
         tool("wecker_stellen", "Vendos alarmin", "Vendos një alarm (zgjues).",
             mapOf("stunde" to p("integer", "0–23"), "minute" to p("integer", "0–59"), "beschriftung" to p("string", "opsional")),
@@ -278,6 +290,9 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                 }
             }
             "dokumentet_ne_shkarkime" -> ToolResult(Docs.publishAll(ctx))
+            "termin_shto" -> ToolResult(CalendarWrite.add(ctx, args.str("titulli"), args.str("data"), args.str("ora"),
+                args.int("kohezgjatja_min", 60), args.str("vendi"), args.str("shenim"), args.int("kujtese_dite", 1).coerceIn(0, 14)))
+            "termin_fshij" -> ToolResult(CalendarWrite.delete(ctx, args.long("id", -1)))
             "briefing_status" -> {
                 val b = Store.get(ctx).briefing()
                 ToolResult("Oraret: E hënë–e premte ${Prefs.briefWerktag(ctx).ifBlank { "fikur" }}, e shtunë ${Prefs.briefSamstag(ctx).ifBlank { "fikur" }}, " +
