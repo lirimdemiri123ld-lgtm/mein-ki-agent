@@ -6,7 +6,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Protokoll der letzten Aktionen – damit man in der App sieht, was Claude auf dem Handy gemacht hat. */
+/** Protokoll der letzten Aktionen – damit Lirim in der App sieht, was Claude auf dem Handy gemacht hat. */
 object ActionLog {
     private val lines = ArrayDeque<String>()
     private val fmt = SimpleDateFormat("HH:mm:ss", Locale.GERMAN)

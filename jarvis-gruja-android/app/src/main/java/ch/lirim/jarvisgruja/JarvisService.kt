@@ -17,7 +17,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Die "Hände und Augen" von Jarvis (albanische Version): liest den Bildschirm und bedient Apps
+ * Die "Hände und Augen" von Jarvis 2.0: liest den Bildschirm und bedient Apps
  * (Bedienungshilfe / AccessibilityService). Startet ausserdem den MCP-Server für Claude.
  */
 class JarvisService : AccessibilityService() {
@@ -27,9 +27,8 @@ class JarvisService : AccessibilityService() {
         private const val MAX_NODES = 160
     }
 
-    /** Der MCP-Server, über den Claude Aufträge schickt. Läuft, solange die Bedienungshilfe eingeschaltet ist. */
-    var mcp: McpServer? = null
-        private set
+    /** Der MCP-Server läuft jetzt im [McpHub] – auch wenn die Bedienungshilfe aus ist. */
+    val mcp: McpServer? get() = McpHub.server
 
     private val nodes = HashMap<Int, AccessibilityNodeInfo>()
     var lastShotInfo: String = ""
@@ -39,25 +38,37 @@ class JarvisService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         startMcp()
+        ActionLog.add("Ndihma e qasjes u ndez")
+        AccReminder.cancel(this)
         JarvisTile.refresh(this)
     }
 
-    fun startMcp() {
-        if (mcp?.running == true) return
-        try {
-            val host = PhoneTools(this)
-            mcp = McpServer(Prefs.PORT, { Prefs.secretPath(this) }, host, Apps.versionName(this)).also { it.start() }
-        } catch (e: Exception) {
-            ActionLog.add("Serveri nuk u nis: ${e.message}")
-        }
-    }
+    fun startMcp() = McpHub.ensure(this)
 
     /** Paketname der App im Vordergrund. */
     fun foregroundPackage(): String = rootInActiveWindow?.packageName?.toString() ?: ""
 
     @Volatile private var lastEvent = 0L
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) { lastEvent = android.os.SystemClock.uptimeMillis() }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        lastEvent = android.os.SystemClock.uptimeMillis()
+        val e = event ?: return
+        if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED && e.packageName?.toString()?.startsWith("com.whatsapp") == true) {
+            try { recordWhatsAppSend(e) } catch (_: Exception) {}
+        }
+    }
+
+    /** Lirim tippt in WhatsApp auf «Senden» → dieser Chat gilt als beantwortet. */
+    private fun recordWhatsAppSend(e: AccessibilityEvent) {
+        val src = e.source
+        val id = src?.viewIdResourceName.orEmpty()
+        val desc = (e.contentDescription ?: src?.contentDescription ?: "").toString()
+        if (!id.endsWith("/send") && !Regex("^(senden|send)$", RegexOption.IGNORE_CASE).matches(desc.trim())) return
+        val root = rootInActiveWindow ?: return
+        val pkg = e.packageName.toString()
+        val name = root.findAccessibilityNodeInfosByViewId("$pkg:id/conversation_contact_name").firstOrNull()?.text?.toString()?.trim()
+        if (!name.isNullOrEmpty()) Store.get(this).mark(pkg, name, "antwort")
+    }
 
     /** Wartet, bis sich der Bildschirm beruhigt hat (statt fester Pausen): schneller und zuverlässiger. */
     fun waitSettled(maxMs: Long = 2500, quietMs: Long = 450) {
@@ -91,16 +102,22 @@ class JarvisService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onUnbind(intent: Intent?): Boolean {
-        instance = null
-        mcp?.stop(); mcp = null
-        JarvisTile.refresh(this)
+        switchedOff()
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
-        instance = null
-        mcp?.stop(); mcp = null
+        switchedOff()
         super.onDestroy()
+    }
+
+    /** Bedienungshilfe aus (z. B. für TWINT): Server läuft weiter, nach 15 Min. kommt eine Erinnerung. */
+    private fun switchedOff() {
+        if (instance == null) return
+        instance = null
+        ActionLog.add("Ndihma e qasjes u fik – regjistrimi dhe briefing vazhdojnë")
+        AccReminder.schedule(this)
+        JarvisTile.refresh(this)
     }
 
     // ---------------------------------------------------------------- Bildschirm lesen

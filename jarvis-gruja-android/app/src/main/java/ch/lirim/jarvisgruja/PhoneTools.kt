@@ -1,20 +1,31 @@
 package ch.lirim.jarvisgruja
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.AlarmClock
 
 /**
  * Die Werkzeuge, die Claude über MCP auf dem Handy aufrufen kann.
- * Jarvis denkt nicht selbst – es führt nur aus, was Claude schickt.
+ * Jarvis 2.0 denkt nicht selbst – es führt nur aus, was Claude schickt.
  */
-class PhoneTools(private val svc: JarvisService) : ToolHost {
+class PhoneTools(private val ctx: Context) : ToolHost {
+
+    companion object {
+        const val ACC_OFF = "Ndihma e qasjes e Jarvis është tani e FIKUR (p.sh. për TWINT). " +
+            "Veprimet në ekran nuk punojnë – leximi (nachrichten_lesen, verlauf_abfragen, offene_unterhaltungen, kalender_lesen) " +
+            "dhe briefing_speichern punojnë ende. Thuaji të prekë çelësin «Jarvis» në menunë e shpejtë."
+    }
+
+    /** Die Bedienungshilfe – nur für Bildschirm-Aktionen nötig. */
+    private val svc: JarvisService get() = JarvisService.instance ?: throw IllegalStateException(ACC_OFF)
 
     override fun log(line: String) = ActionLog.add(line)
 
     // ------------------------------------------------------------------ Beschreibung für Claude
 
     private fun p(type: String, desc: String) = jobj("type" to type, "description" to desc)
+    private fun strings(desc: String) = jobj("type" to "array", "description" to desc, "items" to jobj("type" to "string"))
     private fun en(desc: String, vararg values: String) = jobj("type" to "string", "description" to desc, "enum" to values.toMutableList())
 
     private fun tool(name: String, title: String, desc: String, props: Map<String, Any?> = emptyMap(),
@@ -27,8 +38,8 @@ class PhoneTools(private val svc: JarvisService) : ToolHost {
     )
 
     private val defs: List<JMap> = listOf(
-        tool("apps_auflisten", "Lista e aplikacioneve", "Liston të gjitha aplikacionet në telefonin e përdoruesit me emër dhe emër paketi.", readOnly = true),
-        tool("app_oeffnen", "Hap aplikacionin (telefon)", "Hap në telefonin e përdoruesit një aplikacion sipas emrit (p.sh. 'WhatsApp', 'Instagram', 'YouTube'). Pastaj kthen ekranin e ri.",
+        tool("apps_auflisten", "Lista e aplikacioneve", "Liston të gjitha aplikacionet në telefon me emër dhe emër paketi.", readOnly = true),
+        tool("app_oeffnen", "Hap aplikacionin (telefon)", "Hap në telefon një aplikacion sipas emrit (p.sh. 'WhatsApp', 'Instagram', 'YouTube'). Pastaj kthen ekranin e ri.",
             mapOf("name" to p("string", "Emri i aplikacionit ose emri i paketës")), listOf("name")),
         tool("bildschirm_lesen", "Lexo ekranin", "Lexon ekranin aktual të telefonit si listë elementesh me numra [id], me tekst dhe veti (k = mund të preket).", readOnly = true),
         tool("screenshot", "Screenshot", "Bën një foto të ekranit. Përdore kur lista e elementeve është bosh ose e paqartë (p.sh. lojëra, harta, fotografi).", readOnly = true),
@@ -55,15 +66,46 @@ class PhoneTools(private val svc: JarvisService) : ToolHost {
             mapOf("url" to p("string", "Adresa")), listOf("url")),
         tool("kontakt_suchen", "Kërko kontakt", "Kërkon një kontakt në telefon (emri → numri). Gjen edhe shkrime të përafërta.",
             mapOf("name" to p("string", "Emri ose pjesë e tij")), listOf("name"), readOnly = true),
-        tool("whatsapp_senden", "Dërgo WhatsApp (telefon)", "Dërgon një mesazh të VËRTETË WhatsApp nga telefoni i përdoruesit te një kontakt (emër) ose numër. " +
-            "Përdore gjithmonë kur përdoruesi thotë «dërgo/shkruaj X në WhatsApp» – në vend të një drafti. " +
+        tool("whatsapp_senden", "Dërgo WhatsApp (telefon)", "Dërgon një mesazh të VËRTETË WhatsApp nga telefoni te një kontakt (emër, p.sh. 'Lirim') ose numër. " +
+            "Përdore gjithmonë kur thotë «dërgo/shkruaj X në WhatsApp» – në vend të një drafti. " +
             "Hap bisedën, shkruan tekstin dhe prek Dërgo. Me senden=false vetëm e përgatit.",
             mapOf("an" to p("string", "Emri i kontaktit ose numri i telefonit"), "text" to p("string", "Mesazhi"),
                 "senden" to p("boolean", "Standard true; false = vetëm përgatit")), listOf("an", "text")),
-        tool("anrufen", "Telefono", "Nis në telefonin e përdoruesit një thirrje te një kontakt (emër) ose numër.",
+        tool("kontaktbild_setzen", "Vendos foton e kontaktit (telefon)", "Vendos me një hap foton e profilit (foton e rrumbullakët) të një kontakti – " +
+            "GJITHMONË në vend që të klikosh në aplikacionin e kontakteve. Merr foton MË TË RE të galerisë (opsionale vetëm nga një dosje, p.sh. 'WhatsApp'). " +
+            "Për «merre foton e fundit nga X»: hap foton në WhatsApp, prek Ruaj lart (shigjeta), pastaj thirr këtë mjet. " +
+            "Me nur_zeigen=true vetëm tregohet fotoja dhe nuk ndryshohet asgjë.",
+            mapOf("kontakt" to p("string", "Emri i kontaktit"),
+                "ordner" to p("string", "Opsional: vetëm fotot nga kjo dosje e galerisë, p.sh. 'WhatsApp'"),
+                "nur_zeigen" to p("boolean", "true = vetëm parapamje, mos ndrysho asgjë")), listOf("kontakt")),
+        tool("anrufen", "Telefono", "Nis një thirrje te një kontakt (emër) ose numër.",
             mapOf("wen" to p("string", "Emri i kontaktit ose numri")), listOf("wen")),
         tool("nachrichten_lesen", "Lexo njoftimet", "Lexon njoftimet më të reja (WhatsApp, e-mail, SMS, aplikacione të tjera) me dërguesin dhe tekstin.",
             mapOf("anzahl" to p("integer", "Sa, standard 15")), readOnly = true),
+        tool("verlauf_abfragen", "Historiku", "Lexon historikun e regjistruar VAZHDIMISHT (pa hapur asnjë aplikacion, punon në sfond): " +
+            "WhatsApp, SMS, Gmail, Outlook, Teams, aplikacioni i shkollës, myHelsana, mySWICA, My Swisscom, MySalt, Post, kujtues, kalendari. " +
+            "Çdo rresht ka fushën privat/beruflich (privat/punë). Për briefing dhe «çfarë është e hapur?» përdor GJITHMONË këtë mjet në vend që të hapësh WhatsApp.",
+            mapOf("stunden" to p("integer", "Sa orë mbrapa, standard 24, maks. 2000"),
+                "bereich" to en("privat, beruflich (punë) ose alle (të gjitha)", "alle", "privat", "beruflich"),
+                "app" to p("string", "Opsional: vetëm ky aplikacion, p.sh. 'WhatsApp'"),
+                "max" to p("integer", "Numri maksimal i rreshtave, standard 150")), readOnly = true),
+        tool("offene_unterhaltungen", "Bisedat pa përgjigje", "Bisedat (WhatsApp, SMS, Teams) ku dikush ka shkruar dhe ajo NUK është përgjigjur ende – " +
+            "të ndara privat/punë, me mesazhin e fundit, plus detyrat e hapura. «gelesen» do të thotë: biseda u hap, por nuk u gjet përgjigje. Punon në sfond.",
+            mapOf("tage" to p("integer", "Sa ditë mbrapa, standard 3")), readOnly = true),
+        tool("kalender_lesen", "Lexo kalendarin", "Lexon takimet nga kalendari i telefonit (Samsung/Google dhe çdo gjë që sinkronizohet aty).",
+            mapOf("tage" to p("integer", "Numri i ditëve nga sot, standard 1"), "ab_morgen" to p("boolean", "true = nga nesër në vend të sot")), readOnly = true),
+        tool("briefing_speichern", "Ruaj briefing-un", "Ruan tekstin që Jarvis përdor te zgjuesi i ardhshëm i briefing-ut: tingull zgjimi, pastaj ajo e dëgjon tekstin në aplikacionin Claude. " +
+            "NË SHQIP, gjuhë e folur, PA Markdown, pa pika liste, pa emoji, pa lidhje. Fillon me «Mirëmëngjes, si ke fjetur?» " +
+            "(të dielën në mbrëmje: «Mirëmbrëma …» me një vështrim për javën). Fillimisht privat, pastaj punë. Rreth 1,5 deri 3 minuta të folura. " +
+            "Në «todos» jep GJITHMONË edhe detyrat më të rëndësishme; ato shfaqen në Jarvis për t'u shënuar. Mos shto përsëri ato që janë tashmë të hapura në listë.",
+            mapOf("text" to p("string", "Teksti për t'u lexuar"),
+                "todos" to strings("Detyrat më të rëndësishme (maks. 5), secila një fjali e shkurtër")), listOf("text")),
+        tool("todos_lesen", "Lexo detyrat", "Lexon detyrat e hapura nga Jarvis, me numër [id].", readOnly = true),
+        tool("todos_hinzufuegen", "Shto detyra", "Shton detyra në listën e Jarvis.",
+            mapOf("todos" to strings("Për çdo detyrë një fjali e shkurtër")), listOf("todos")),
+        tool("todo_erledigt", "Shëno detyrën si të kryer", "Shënon një detyrë si të kryer. Vetëm kur ajo thotë që është kryer.",
+            mapOf("id" to p("integer", "Numri nga todos_lesen")), listOf("id")),
+        tool("briefing_status", "Statusi i briefing-ut", "Tregon oraret e briefing-ut, briefing-un e ardhshëm dhe tekstin e ruajtur së fundi.", readOnly = true),
         tool("wecker_stellen", "Vendos alarmin", "Vendos një alarm (zgjues).",
             mapOf("stunde" to p("integer", "0–23"), "minute" to p("integer", "0–59"), "beschriftung" to p("string", "opsional")),
             listOf("stunde", "minute")),
@@ -79,15 +121,17 @@ class PhoneTools(private val svc: JarvisService) : ToolHost {
         "text_eingeben", "scrollen", "wischen", "taste", "warten")
 
     override fun call(name: String, args: JMap): ToolResult {
-        if (Prefs.paused(svc)) return ToolResult("Jarvis është në pauzë. Mund të ndizet përsëri në aplikacionin Jarvis.", isError = true)
+        if (Prefs.paused(ctx)) return ToolResult("Jarvis është në pauzë. Mund të ndizet përsëri në aplikacionin Jarvis.", isError = true)
+        if (name in screenTools && JarvisService.instance == null) return ToolResult(ACC_OFF, isError = true)
+        if (name == "whatsapp_senden" && JarvisService.instance == null) return ToolResult(ACC_OFF, isError = true)
         if (name in screenTools && name != "taste") {
             val fg = svc.foregroundPackage()
-            if (Safety.blocked(fg)) return ToolResult(Safety.reason(Apps.labelFor(svc, fg)), isError = true)
+            if (Safety.blocked(fg)) return ToolResult(Safety.reason(Apps.labelFor(ctx, fg)), isError = true)
         }
         return when (name) {
-            "apps_auflisten" -> ToolResult(Apps.list(svc))
+            "apps_auflisten" -> ToolResult(Apps.list(ctx))
             "app_oeffnen" -> {
-                val msg = Apps.open(svc, args.str("name"))
+                val msg = Apps.open(ctx, args.str("name"))
                 if (msg.startsWith("Aplikacioni ") && msg.endsWith(" u hap.")) after(msg, 2000) else ToolResult(msg, isError = true)
             }
             "bildschirm_lesen" -> ToolResult(svc.readScreen())
@@ -124,18 +168,50 @@ class PhoneTools(private val svc: JarvisService) : ToolHost {
                 after("U prit.", 0)
             }
             "url_oeffnen" -> {
-                svc.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(args.str("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(args.str("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 after("Lidhja u hap.", 2000)
             }
-            "kontakt_suchen" -> ToolResult(Contacts.describe(svc, args.str("name")))
+            "kontakt_suchen" -> ToolResult(Contacts.describe(ctx, args.str("name")))
             "whatsapp_senden" -> whatsapp(args.str("an"), args.str("text"), args.bool("senden", true))
-            "anrufen" -> ToolResult(Contacts.call(svc, args.str("wen")))
+            "kontaktbild_setzen" -> contactPhoto(args.str("kontakt"), args.str("ordner"), args.bool("nur_zeigen"))
+            "anrufen" -> ToolResult(Contacts.call(ctx, args.str("wen")))
             "nachrichten_lesen" -> ToolResult(
                 NotificationListener.asText(args.int("anzahl", 15).coerceIn(1, 60)) +
-                    if (!NotificationListener.hasAccess(svc)) "\n(Shënim: qasja te njoftimet nuk është lejuar – duhet lejuar në aplikacionin Jarvis.)" else ""
+                    if (!NotificationListener.hasAccess(ctx)) "\n(Shënim: qasja te njoftimet nuk është lejuar – duhet lejuar në Jarvis.)" else ""
             )
+            "verlauf_abfragen" -> verlauf(args)
+            "offene_unterhaltungen" -> ToolResult(offene(args.int("tage", 3).coerceIn(1, 60)).text + "\n\n" + Store.get(ctx).todosText())
+            "kalender_lesen" -> ToolResult(DayInfo.eventsText(ctx, args.int("tage", 1), args.bool("ab_morgen")))
+            "briefing_speichern" -> {
+                val t = args.str("text").trim()
+                if (t.length < 20) ToolResult("Gabim: teksti mungon ose është shumë i shkurtër.", isError = true)
+                else {
+                    val store = Store.get(ctx)
+                    store.saveBriefing(t); Briefing.schedule(ctx)
+                    args.strs("todos").take(5).forEach { store.addTodo(it) }
+                    ToolResult("Briefing-u u ruajt (${t.length} shkronja). ${Briefing.nextText(ctx)}\n${store.todosText()}")
+                }
+            }
+            "todos_lesen" -> ToolResult(Store.get(ctx).todosText())
+            "todos_hinzufuegen" -> {
+                val store = Store.get(ctx)
+                val n = args.strs("todos").take(20).count { store.addTodo(it) }
+                ToolResult("U shtuan $n detyra.\n${store.todosText()}")
+            }
+            "todo_erledigt" -> {
+                val store = Store.get(ctx)
+                val todo = store.openTodos().firstOrNull { it.id == args.long("id", -1) }
+                if (todo == null) ToolResult("Gabim: nuk ka detyrë të hapur me këtë numër.\n${store.todosText()}", isError = true)
+                else { store.setTodoDone(todo.id, true); ToolResult("U krye: ${todo.text}\n${store.todosText()}") }
+            }
+            "briefing_status" -> {
+                val b = Store.get(ctx).briefing()
+                ToolResult("Oraret: E hënë–e premte ${Prefs.briefWerktag(ctx).ifBlank { "fikur" }}, e shtunë ${Prefs.briefSamstag(ctx).ifBlank { "fikur" }}, " +
+                    "e diel ${Prefs.briefSonntag(ctx).ifBlank { "fikur" }}.\n${Briefing.nextText(ctx)}\n" +
+                    (if (b == null) "Ende nuk është ruajtur asnjë briefing." else "Ruajtur së fundi ${Store.t(b.first)}:\n${b.second}"))
+            }
             "wecker_stellen" -> {
-                svc.startActivity(Intent(AlarmClock.ACTION_SET_ALARM)
+                ctx.startActivity(Intent(AlarmClock.ACTION_SET_ALARM)
                     .putExtra(AlarmClock.EXTRA_HOUR, args.int("stunde"))
                     .putExtra(AlarmClock.EXTRA_MINUTES, args.int("minute"))
                     .putExtra(AlarmClock.EXTRA_MESSAGE, args.str("beschriftung", "Jarvis"))
@@ -144,7 +220,7 @@ class PhoneTools(private val svc: JarvisService) : ToolHost {
                 ToolResult("Alarmi u vendos për %02d:%02d.".format(args.int("stunde"), args.int("minute")))
             }
             "timer_stellen" -> {
-                svc.startActivity(Intent(AlarmClock.ACTION_SET_TIMER)
+                ctx.startActivity(Intent(AlarmClock.ACTION_SET_TIMER)
                     .putExtra(AlarmClock.EXTRA_LENGTH, args.int("sekunden"))
                     .putExtra(AlarmClock.EXTRA_MESSAGE, args.str("beschriftung", "Jarvis"))
                     .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
@@ -155,25 +231,77 @@ class PhoneTools(private val svc: JarvisService) : ToolHost {
         }
     }
 
+    private fun verlauf(args: JMap): ToolResult {
+        val h = args.int("stunden", 24).coerceIn(1, 2000)
+        val bereich = args.str("bereich", "alle").ifBlank { "alle" }
+        val app = args.str("app").takeIf { it.isNotBlank() && it != "null" }
+        val store = Store.get(ctx)
+        val list = store.since(System.currentTimeMillis() - h * 3_600_000L, bereich, app, args.int("max", 150).coerceIn(1, 500))
+        val head = "Historiku i regjistruar i $h orëve të fundit (${if (bereich == "alle") "privat + punë" else bereich}" +
+            (if (app != null) ", aplikacioni: $app" else "") + "), më të rejat së pari. Gjithsej të ruajtura: ${store.count()}." +
+            (if (!NotificationListener.hasAccess(ctx)) "\nKUJDES: mungon qasja te njoftimet – nuk regjistrohet asgjë." else "")
+        if (list.isEmpty()) return ToolResult("$head\nNuk ka asgjë.")
+        return ToolResult(head + "\n" + list.joinToString("\n") {
+            "${Store.t(it.time)} · ${it.bereich} · ${it.app}" + (if (it.conv.isNotBlank()) " · biseda «${it.conv}»" else "") +
+                " · ${it.sender}: ${it.text.take(400)}"
+        })
+    }
+
+    private fun offene(tage: Int): ToolResult {
+        val o = Store.get(ctx).offen(System.currentTimeMillis() - tage * 86_400_000L)
+        if (o.isEmpty()) return ToolResult("Nuk ka biseda pa përgjigje në $tage ditët e fundit (për aq sa u regjistrua).")
+        val sb = StringBuilder("Biseda pa përgjigje në $tage ditët e fundit:\n")
+        for (bereich in listOf(Watch.PRIVAT, Watch.BERUFLICH)) {
+            val l = o.filter { it.bereich == bereich }
+            if (l.isEmpty()) continue
+            sb.append(bereich.uppercase()).append(":\n")
+            l.forEach {
+                sb.append("- ${it.app} · «${it.conv}» · ${it.anzahl} mesazh(e), i fundit ${Store.t(it.lastTime)}")
+                    .append(if (it.gelesen) " (lexuar, pa përgjigje)" else " (pa lexuar)")
+                    .append(": ${it.lastText.take(200)}\n")
+            }
+        }
+        return ToolResult(sb.toString().trimEnd())
+    }
+
     /** Nach einer Aktion: warten, bis der Bildschirm ruhig ist, und ihn mitschicken (ausser bei gesperrten Apps). */
     private fun after(msg: String, delayMs: Long = 900): ToolResult {
+        if (JarvisService.instance == null) return ToolResult("$msg\n\n(Ndihma e qasjes e fikur – ekrani nuk mund të lexohet.)")
         if (delayMs > 0) svc.waitSettled(delayMs + 1500)
         val fg = svc.foregroundPackage()
-        if (Safety.blocked(fg)) return ToolResult("$msg\n\n${Safety.reason(Apps.labelFor(svc, fg))}")
+        if (Safety.blocked(fg)) return ToolResult("$msg\n\n${Safety.reason(Apps.labelFor(ctx, fg))}")
         val failed = msg.startsWith("Gabim")
         return ToolResult("$msg\n\nEkrani aktual:\n${svc.readScreen()}", isError = failed)
     }
 
+    private fun contactPhoto(who: String, folder: String, previewOnly: Boolean): ToolResult {
+        if (who.isBlank()) return ToolResult("Gabim: mungon emri i kontaktit.", isError = true)
+        if (!ContactPhoto.canReadImages(ctx) || !ContactPhoto.canWrite(ctx))
+            return ToolResult("Gabim: Jarvis nuk ka ende leje për galerinë ose kontaktet. Në Jarvis prek përsëri «Lejo kontaktet dhe thirrjet» " +
+                "dhe lejo «Fotot» dhe «Kontaktet».", isError = true)
+        val (hit, err) = Contacts.resolve(ctx, who)
+        if (hit == null || Contacts.looksLikeNumber(who)) return ToolResult(err ?: "Gabim: jep emrin e kontaktit, jo numrin.", isError = true)
+        val img = ContactPhoto.newestImage(ctx, folder.takeIf { it.isNotBlank() && it != "null" })
+            ?: return ToolResult("Gabim: nuk u gjet asnjë foto në galeri" + (if (folder.isNotBlank()) " (dosja «$folder»)." else "."), isError = true)
+        val ageMin = (System.currentTimeMillis() / 1000 - img.addedSec) / 60
+        val info = "Fotoja: ${img.name} (dosja ${img.folder}, ruajtur para $ageMin min.)"
+        val thumb = try { ContactPhoto.preview(ctx, img.uri) } catch (_: Exception) { null }
+        if (previewOnly) return ToolResult("Parapamje – nuk u ndryshua asgjë.\n$info", thumb)
+        val (ok, e) = try { ContactPhoto.set(ctx, hit.name, img.uri) } catch (ex: Exception) { 0 to (ex.message ?: "Gabim") }
+        return if (ok > 0) ToolResult("Fotoja e profilit të ${hit.name} u vendos.\n$info", thumb)
+        else ToolResult(e ?: "Gabim: fotoja nuk mund të vendosej.", thumb, isError = true)
+    }
+
     private fun whatsapp(to: String, text: String, send: Boolean): ToolResult {
         if (to.isBlank() || text.isBlank()) return ToolResult("Gabim: duhen marrësi dhe teksti.", isError = true)
-        val (hit, err) = Contacts.resolve(svc, to)
+        val (hit, err) = Contacts.resolve(ctx, to)
         if (hit == null) return ToolResult(err ?: "Gabim: kontakti nuk u gjet.", isError = true)
         val digits = Contacts.intlDigits(hit.number)
         val pkg = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
-            svc.packageManager.getLaunchIntentForPackage(it) != null
+            ctx.packageManager.getLaunchIntentForPackage(it) != null
         } ?: return ToolResult("Gabim: WhatsApp nuk është i instaluar.", isError = true)
         val uri = Uri.parse("https://wa.me/$digits?text=" + Uri.encode(text))
-        svc.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         svc.waitSettled(4000)
         if (!send) return after("Biseda me ${hit.name} (${hit.number}) u hap, teksti u shkrua – ende NUK është dërguar.", 0)
 

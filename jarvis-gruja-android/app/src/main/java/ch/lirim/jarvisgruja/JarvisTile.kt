@@ -10,7 +10,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
 /**
- * Schalter «Jarvis» im Schnellmenü (albanisch beschriftet).
+ * Schalter «Jarvis» im Schnellmenü (dort, wo WLAN und Bluetooth sind).
  * An → Antippen schaltet die Bedienungshilfe aus (z. B. vor TWINT).
  * Aus → Antippen öffnet die Bedienungshilfe-Einstellungen zum Wiedereinschalten.
  */

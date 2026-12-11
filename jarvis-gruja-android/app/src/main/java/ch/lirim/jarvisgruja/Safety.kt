@@ -12,7 +12,7 @@ object Safety {
         "authenticator", "ch.admin", "swissid", "spay",
     )
     private val blockedExact = setOf(
-        "ch.lirim.jarvisgruja",                   // Jarvis selbst (Einstellungen/Schlüssel)
+        "ch.lirim.jarvisgruja",                   // Jarvis 2.0 selbst (Einstellungen/Schlüssel)
         "com.android.settings",               // Android-Einstellungen (Bedienungshilfe, Berechtigungen)
         "com.samsung.android.settings",
         "com.google.android.packageinstaller",
@@ -29,5 +29,5 @@ object Safety {
 
     fun reason(pkg: String) =
         "E bllokuar: Jarvis nuk e përdor aplikacionin «$pkg» për arsye sigurie (bankë, pagesa, fjalëkalime ose cilësimet e sistemit). " +
-            "Thuaji përdoruesit që ta bëjë vetë."
+            "Thuaji që ta bëjë vetë."
 }

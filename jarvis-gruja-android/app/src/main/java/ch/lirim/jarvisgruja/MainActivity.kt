@@ -22,7 +22,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 
-/** Einrichtung und Kontrolle (Albanisch): Status, Tunnel (ngrok), Connector-Link, Pause, Protokoll. */
+/** Einrichtung und Kontrolle: Status, Tunnel, Connector-Link, Pause, Protokoll. */
 class MainActivity : Activity() {
 
     private val orange = Color.parseColor("#FF6600")
@@ -32,21 +32,16 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var connector: TextView
     private lateinit var tunnel: EditText
-    private lateinit var startCmd: TextView
     private lateinit var pause: Switch
     private lateinit var log: TextView
+    private lateinit var bWerk: EditText
+    private lateinit var bSa: EditText
+    private lateinit var bSo: EditText
 
-    companion object {
-        /** Einmalig: ngrok in Termux installieren (termux-chroot braucht proot + resolv-conf, sonst kein DNS). */
-        const val INSTALL_CMD = "pkg install -y proot resolv-conf wget && wget https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-arm64.tgz && tar xzf ngrok-v3-stable-linux-arm64.tgz -C \$PREFIX/bin"
-        const val TOKEN_CMD = "ngrok config add-authtoken "
+    private lateinit var todoBox: LinearLayout
+    private lateinit var tunnelCmd: TextView
 
-        fun startCommand(tunnelUrl: String): String {
-            val fixed = Regex("^https://[A-Za-z0-9.-]+$").matches(tunnelUrl) && tunnelUrl.contains("ngrok")
-            return "termux-wake-lock; SSL_CERT_FILE=\$PREFIX/etc/tls/cert.pem termux-chroot ngrok http ${Prefs.PORT}" +
-                (if (fixed) " --url=$tunnelUrl" else "") + " --log=stdout"
-        }
-    }
+    private fun cmd() = TunnelRules.command(Prefs.tunnelUrl(this), Prefs.PORT)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,7 +52,7 @@ class MainActivity : Activity() {
             setPadding(dp(18), dp(22), dp(18), dp(40))
             setBackgroundColor(Color.WHITE)
         }
-        val scroll = ScrollView(this).apply { addView(box); setBackgroundColor(Color.WHITE) }
+        val scroll = ScrollView(this).apply { addView(box); setBackgroundColor(Color.WHITE); fitsSystemWindows = true }
         setContentView(scroll)
 
         box.addView(TextView(this).apply {
@@ -81,6 +76,11 @@ class MainActivity : Activity() {
             background = rounded(peach)
         }
         box.addView(status)
+        box.addView(button("Kontrollo tunelin tani", secondary = true) { checkTunnel(); toast("Po kontrolloj tunelin …") })
+
+        section(box, "Detyrat e mia")
+        todoBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(todoBox)
 
         section(box, "1  Lejo qasjen")
         box.addView(button("Ndiz ndihmën e qasjes (Bedienungshilfe)") {
@@ -88,21 +88,32 @@ class MainActivity : Activity() {
             toast("Aplikacionet e instaluara → Jarvis → ndize. Gri? Shih shënimin më poshtë.")
         })
         box.addView(button("Lejo kontaktet dhe thirrjet") {
-            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE), 1)
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS,
+                Manifest.permission.CALL_PHONE, Manifest.permission.READ_MEDIA_IMAGES), 1)
         })
         box.addView(button("Lejo leximin e njoftimeve") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         })
         box.addView(hint("Çelësi është gri («cilësim i kufizuar»)? Cilësimet → Aplikacionet → Jarvis → ⋮ lart djathtas → «Lejo cilësimet e kufizuara». Pastaj provo përsëri."))
 
-        section(box, "2  Tuneli (Termux + ngrok)")
-        box.addView(hint("A) Vetëm një herë: instalo ngrok në Termux. Kopjo komandën, ngjite në Termux te ~ $ dhe shtyp Enter:"))
-        box.addView(code(INSTALL_CMD))
-        box.addView(button("Kopjo komandën dhe hap Termux") { copyAndTermux(INSTALL_CMD) })
-        box.addView(hint("B) Vetëm një herë: në Termux shkruaj komandën më poshtë, pas saj ngjit Authtoken-in tënd nga dashboard.ngrok.com dhe shtyp Enter:"))
-        box.addView(code(TOKEN_CMD + "AUTHTOKEN_YT"))
-        box.addView(button("Kopjo fillimin e komandës", secondary = true) { copy("ngrok", TOKEN_CMD); toast("U kopjua. Ngjite në Termux, pastaj ngjit Authtoken-in.") })
-        box.addView(hint("C) Adresa jote fikse nga ngrok (dashboard.ngrok.com → Domains), p.sh. https://emri-yt.ngrok-free.dev:"))
+        section(box, "2  Nis tunelin (Termux)")
+        box.addView(hint("Që Claude të arrijë telefonin, tuneli ngrok duhet të punojë në Termux. Nëse lart shkruan «Tuneli është FIKUR», kopjo këtë komandë, ngjite në Termux te ~ $ dhe shtyp Enter. Kur shfaqet «started tunnel», punon:"))
+        tunnelCmd = TextView(this).apply {
+            text = cmd()
+            typeface = Typeface.MONOSPACE
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(dark)
+            setTextIsSelectable(true)
+        }
+        box.addView(tunnelCmd)
+        box.addView(button("Kopjo komandën dhe hap Termux") {
+            copy("Komanda", cmd())
+            val i = packageManager.getLaunchIntentForPackage("com.termux")
+            if (i != null) startActivity(i) else toast("U kopjua. Termux nuk është ende i instaluar.")
+        })
+        box.addView(hint("Termux duhet të mbetet i hapur në sfond: mos e fshi, mos prek «Exit», bateria e Termux «Pa kufizim». Adresa jote fikse e ngrok (zakonisht nuk ndryshon):"))
         tunnel = EditText(this).apply {
             hint = "https://….ngrok-free.dev"
             inputType = InputType.TYPE_TEXT_VARIATION_URI
@@ -111,24 +122,19 @@ class MainActivity : Activity() {
         }
         box.addView(tunnel)
         box.addView(button("Ruaj adresën") {
-            var v = tunnel.text.toString().trim().trimEnd('/')
-            if (v.isNotEmpty() && !v.startsWith("http")) v = "https://$v"
+            val v = tunnel.text.toString().trim()
             if (v.isNotEmpty() && !v.startsWith("https://")) {
                 toast("Adresa duhet të fillojë me https://")
             } else {
                 Prefs.setTunnelUrl(this, v)
-                tunnel.setText(v)
-                refresh()
+                TunnelCheck.reset(this)
+                refresh(); checkTunnel()
                 toast("U ruajt.")
             }
         })
-        box.addView(hint("D) Nis tunelin (çdo herë pas rindezjes së telefonit). Kur shfaqet «started tunnel», tuneli punon. Termux duhet të mbetet i hapur në sfond – mos e mbyll."))
-        startCmd = code("")
-        box.addView(startCmd)
-        box.addView(button("Kopjo komandën e nisjes dhe hap Termux") { copyAndTermux(startCommand(Prefs.tunnelUrl(this))) })
 
         section(box, "3  Lidhu me Claude")
-        box.addView(hint("Në claude.ai: Cilësimet (Einstellungen) → Konektorët (Konnektoren) → «Shto konektor të personalizuar» (Benutzerdefinierten Konnektor hinzufügen). Emri: Jarvis. URL: lidhja më poshtë. Autentifikimi: «Pa hyrje» (Keine Anmeldung)."))
+        box.addView(hint("Në claude.ai: Cilësimet → Konektorët → «Shto konektor të personalizuar». Emri: Jarvis. URL: lidhja më poshtë. Autentifikimi: «Pa hyrje» (Keine Anmeldung)."))
         connector = TextView(this).apply {
             typeface = Typeface.MONOSPACE
             textSize = 12f
@@ -140,9 +146,48 @@ class MainActivity : Activity() {
         box.addView(connector)
         box.addView(button("Kopjo lidhjen për Claude") {
             val url = Prefs.connectorUrl(this)
-            if (url.isEmpty()) toast("Ruaj fillimisht adresën e ngrok (hapi 2C).") else { copy("Jarvis", url); toast("Lidhja u kopjua.") }
+            if (url.isEmpty()) toast("Ruaj fillimisht adresën e ngrok.") else { copy("Jarvis", url); toast("Lidhja u kopjua.") }
         })
         box.addView(hint("Lidhja përmban një çelës sekret. Mos ia jep askujt."))
+
+        section(box, "4  Zgjuesi me briefing")
+        box.addView(hint("Jarvis të zgjon me një tingull të shkurtër. Briefing-un e dëgjon pastaj në aplikacionin Claude («Dëgjoje në Claude»). Ora si HH:MM, bosh = fikur."))
+        bWerk = timeField("E hënë–e premte", Prefs.briefWerktag(this)); box.addView(row("Hë–Pr", bWerk))
+        bSa = timeField("E shtunë", Prefs.briefSamstag(this)); box.addView(row("E shtunë", bSa))
+        bSo = timeField("E diel", Prefs.briefSonntag(this)); box.addView(row("E diel", bSo))
+        box.addView(button("Ruaj oraret") {
+            val ok = listOf(bWerk, bSa, bSo).all { it.text.isBlank() || Regex("^\\d{1,2}[:.]\\d{2}$").matches(it.text.trim()) }
+            if (!ok) toast("Shkruaj si HH:MM, p.sh. 07:30 – ose lëre bosh.")
+            else {
+                Prefs.setBriefTimes(this, bWerk.text.toString(), bSa.text.toString(), bSo.text.toString())
+                Briefing.schedule(this); refresh(); toast(Briefing.nextText(this))
+            }
+        })
+        box.addView(hint("Gjithmonë e njëjta bisedë në Claude: hap bisedën në claude.ai në shfletues dhe kopjo adresën nga shiriti i adresës (https://claude.ai/chat/…). Mos përdor «Ndaj». Bosh = hap aplikacionin Claude normalisht."))
+        val chat = EditText(this).apply { hint = "https://claude.ai/chat/…"; setText(Prefs.claudeChat(this@MainActivity)); setSingleLine() }
+        box.addView(chat)
+        box.addView(button("Ruaj bisedën") {
+            val v = chat.text.toString().trim()
+            if (v.isNotEmpty() && !TunnelRules.validChatLink(v)) toast("Lidhja duhet të fillojë me https://claude.ai/chat/")
+            else { Prefs.setClaudeChat(this, v); toast(if (v.isEmpty()) "Pa bisedë fikse." else "U ruajt. Provoje me «Provo briefing-un tani».") }
+        })
+        box.addView(button("Lejo kalendarin dhe njoftimet") {
+            requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.POST_NOTIFICATIONS), 2)
+        })
+        if (android.os.Build.VERSION.SDK_INT >= 34) box.addView(button("Lejo zgjuesin në ekranin e kyçur") {
+            startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:$packageName")))
+        })
+        box.addView(button("Bateria: mos e kufizo Jarvis") {
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
+        })
+        box.addView(button("Provo briefing-un tani", secondary = true) {
+            startActivity(Intent(this, BriefingActivity::class.java))
+        })
+        box.addView(hint("Regjistrohen vetëm: WhatsApp, SMS, Gmail, Outlook, Teams, aplikacioni i shkollës, myHelsana, mySWICA, My Swisscom, MySalt, Post, kujtuesit, kalendari. Vetëm tekst, asgjë nuk fshihet."))
+
+        section(box, "TWINT dhe pagesat")
+        box.addView(hint("TWINT dhe aplikacionet e bankës nuk punojnë sa kohë ndihma e qasjes e Jarvis është e ndezur. Tërhiq menunë e shpejtë plotësisht poshtë → laps (Ndrysho) → shto çelësin «Jarvis». " +
+            "Para TWINT prek = fiket, pastaj prek = hapen cilësimet dhe e ndez përsëri. Regjistrimi dhe briefing vazhdojnë; pas 15 min. Jarvis të kujton."))
 
         section(box, "Kontrolli")
         pause = Switch(this).apply {
@@ -157,10 +202,10 @@ class MainActivity : Activity() {
                 .setTitle("Të krijohet çelës i ri?")
                 .setMessage("Lidhja e vjetër nuk do të punojë më. Duhet ta vendosësh lidhjen e re në Claude.")
                 .setPositiveButton("Krijo") { _, _ -> Prefs.newToken(this); ActionLog.add("U krijua çelës i ri"); refresh() }
-                .setNegativeButton("Anulo", null)
+                .setNegativeButton("Abbrechen", null)
                 .show()
         })
-        box.addView(hint("Të bllokuara për Claude: aplikacionet e bankës dhe pagesave (TWINT, PostFinance, UBS, Raiffeisen, Revolut, Wallet …), fjalëkalimet, cilësimet e Android dhe vetë Jarvis. Për të ndalur gjithçka menjëherë: fik ndihmën e qasjes."))
+        box.addView(hint("Të bllokuara për Claude: aplikacionet e bankës dhe pagesave (TWINT, PostFinance, UBS, Raiffeisen, Revolut, Wallet …), fjalëkalimet, cilësimet e Android dhe vetë Jarvis. Për të ndalur gjithçka: fik ndihmën e qasjes."))
 
         section(box, "Protokolli")
         log = TextView(this).apply {
@@ -175,8 +220,34 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         ActionLog.listener = { refresh() }
-        JarvisService.instance?.startMcp()
+        McpHub.ensure(this); Briefing.schedule(this)
         refresh()
+        checkTunnel()
+    }
+
+    private fun checkTunnel() {
+        Thread {
+            try { TunnelCheck.run(this) } catch (e: Exception) { ActionLog.add("Kontrolli i tunelit: ${e.message}") }
+            runOnUiThread { if (!isDestroyed) refresh() }
+        }.start()
+    }
+
+    /** Offene To-dos und die heute erledigten (durchgestrichen, lassen sich zurückholen). */
+    private fun showTodos() {
+        val store = Store.get(this)
+        val list = store.openTodos() + store.doneSince(DayInfo.startOfDay(System.currentTimeMillis()))
+        todoBox.removeAllViews()
+        if (list.isEmpty()) todoBox.addView(hint("Asgjë e hapur. Claude i shton këtu detyrat më të rëndësishme nga briefing-u."))
+        list.forEach { t ->
+            todoBox.addView(android.widget.CheckBox(this).apply {
+                text = t.text
+                textSize = 16f
+                setTextColor(if (t.done > 0) Color.parseColor("#777777") else dark)
+                if (t.done > 0) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                isChecked = t.done > 0
+                setOnCheckedChangeListener { _, on -> store.setTodoDone(t.id, on); todoBox.post { showTodos() } }
+            })
+        }
     }
 
     override fun onPause() {
@@ -186,44 +257,30 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val svc = JarvisService.instance
-        val server = svc?.mcp?.running == true
-        val hasTunnel = Prefs.tunnelUrl(this).isNotEmpty()
+        val server = McpHub.running
         fun mark(ok: Boolean) = if (ok) "✅" else "⚪"
         val lines = listOf(
             "${mark(svc != null)} Ndihma e qasjes ${if (svc != null) "e ndezur" else "e fikur – ndize te hapi 1"}",
             "${mark(server)} Serveri ${if (server) "punon (porta ${Prefs.PORT})" else "nuk punon"}",
-            "${mark(hasTunnel)} Adresa e ngrok ${if (hasTunnel) "e ruajtur" else "mungon – hapi 2C"}",
+            TunnelCheck.statusLine(this),
             "${mark(Contacts.canRead(this))} Kontaktet",
-            "${mark(NotificationListener.hasAccess(this))} Njoftimet",
-            if (Prefs.paused(this)) "⏸ NË PAUZË – Claude nuk mund të bëjë asgjë" else "▶ Gati për urdhrat nga Claude",
+            "${mark(ContactPhoto.canWrite(this) && ContactPhoto.canReadImages(this))} Fotot e kontakteve (foto + kontakte)",
+            "${mark(NotificationListener.hasAccess(this))} Njoftimet (të regjistruara: ${try { Store.get(this).count() } catch (_: Exception) { 0 }})",
+            "${mark(DayInfo.canReadCalendar(this))} Kalendari",
+            "⏰ ${Briefing.nextText(this)}",
+            when {
+                Prefs.paused(this) -> "⏸ NË PAUZË – Claude nuk mund të bëjë asgjë"
+                server && TunnelCheck.state(this) == TunnelRules.State.OK -> "▶ Gati për urdhrat nga Claude"
+                else -> "⚠ Ende jo gati – Claude nuk e arrin telefonin"
+            },
+            "Versioni ${Apps.versionName(this)}",
         )
         status.text = lines.joinToString("\n")
+        tunnelCmd.text = cmd()
+        showTodos()
         val url = Prefs.connectorUrl(this)
         connector.text = if (url.isEmpty()) "(shfaqet pasi të ruash adresën e ngrok)" else url
-        startCmd.text = if (hasTunnel) startCommand(Prefs.tunnelUrl(this)) else "(shfaqet pasi të ruash adresën e ngrok)"
         log.text = ActionLog.text()
-    }
-
-    private fun code(t: String) = TextView(this).apply {
-        text = t
-        typeface = Typeface.MONOSPACE
-        textSize = 12f
-        setTextColor(Color.WHITE)
-        setPadding(dp(12), dp(10), dp(12), dp(10))
-        background = rounded(dark)
-        setTextIsSelectable(true)
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) }
-    }
-
-    private fun copyAndTermux(cmd: String) {
-        if (cmd.contains("ngrok http") && Prefs.tunnelUrl(this).isEmpty()) {
-            toast("Ruaj fillimisht adresën e ngrok (hapi 2C).")
-            return
-        }
-        copy("Termux", cmd)
-        val i = packageManager.getLaunchIntentForPackage("com.termux")
-        if (i != null) { startActivity(i); toast("U kopjua. Në Termux: shtyp gjatë → Paste → Enter.") }
-        else toast("U kopjua. Termux nuk është ende i instaluar.")
     }
 
     // ------------------------------------------------------------------ Bausteine
@@ -240,6 +297,74 @@ class MainActivity : Activity() {
             setTextColor(dark)
             setPadding(0, dp(22), 0, dp(6))
         })
+    }
+
+    private var voiceTts: android.speech.tts.TextToSpeech? = null
+
+    /** Schritt 1: Sprachausgabe wählen (Google, Marmalade, Sherpa …). Schritt 2: Stimme mit Hörprobe. */
+    private fun pickVoice() {
+        voiceTts?.shutdown()
+        var probe: android.speech.tts.TextToSpeech? = null
+        probe = android.speech.tts.TextToSpeech(this) {
+            val engines = probe?.engines.orEmpty()
+            probe?.shutdown()
+            runOnUiThread {
+                if (engines.isEmpty()) { toast("Keine Sprachausgabe gefunden."); return@runOnUiThread }
+                val current = engines.indexOfFirst { it.name == Prefs.engine(this) }
+                AlertDialog.Builder(this)
+                    .setTitle("Sprachausgabe wählen")
+                    .setSingleChoiceItems(engines.map { it.label + if (it.name == Voice.GOOGLE) " (Google)" else "" }.toTypedArray(), current) { d, i ->
+                        d.dismiss(); pickVoiceOf(engines[i].name, engines[i].label)
+                    }
+                    .setNegativeButton("Abbrechen", null)
+                    .show()
+            }
+        }
+    }
+
+    private fun pickVoiceOf(engine: String, label: String) {
+        var t: android.speech.tts.TextToSpeech? = null
+        val sample = "Guten Morgen Lirim, hast du gut geschlafen? Heute wird es sonnig, und um neun hast du einen Termin."
+        t = Voice.create(this, { status ->
+            val e = t ?: return@create
+            if (status != android.speech.tts.TextToSpeech.SUCCESS) { runOnUiThread { toast("$label startet nicht.") }; return@create }
+            if (e.setLanguage(java.util.Locale.GERMANY) < android.speech.tts.TextToSpeech.LANG_AVAILABLE) e.language = java.util.Locale.GERMAN
+            val list = Voice.germanVoices(e)
+            runOnUiThread {
+                val names = if (list.isEmpty()) arrayOf("Standardstimme von $label") else list.map { Voice.label(it) }.toTypedArray()
+                var chosen = list.indexOfFirst { it.name == Prefs.voice(this) }.coerceAtLeast(0)
+                AlertDialog.Builder(this)
+                    .setTitle("Stimme ($label) – antippen = Hörprobe")
+                    .setSingleChoiceItems(names, chosen) { _, i ->
+                        chosen = i
+                        if (list.isNotEmpty()) e.voice = list[i]
+                        e.speak(sample, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "probe")
+                    }
+                    .setPositiveButton("Übernehmen") { _, _ ->
+                        Prefs.setEngine(this, engine)
+                        Prefs.setVoice(this, if (list.isEmpty()) "" else list[chosen].name)
+                        toast("Gespeichert: $label"); e.shutdown()
+                    }
+                    .setNegativeButton("Abbrechen") { _, _ -> e.shutdown() }
+                    .show()
+            }
+        }, engine)
+        voiceTts = t
+    }
+
+    private fun timeField(h: String, v: String) = EditText(this).apply {
+        hint = h; setText(v); setSingleLine(); inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+    }
+
+    private fun row(label: String, field: EditText) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(TextView(this@MainActivity).apply {
+            text = label; textSize = 15f; setTextColor(dark)
+            layoutParams = LinearLayout.LayoutParams(dp(110), LinearLayout.LayoutParams.WRAP_CONTENT)
+        })
+        addView(field)
     }
 
     private fun hint(t: String) = TextView(this).apply {
