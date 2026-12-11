@@ -319,13 +319,42 @@ class JarvisService : AccessibilityService() {
         t.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle()
         args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
-        val ok = t.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        if (!ok) return "Text konnte nicht eingegeben werden."
+        var ok = t.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        if (ok) {
+            // Webseiten melden manchmal Erfolg, übernehmen den Text aber nicht -> prüfen
+            Thread.sleep(250)
+            t.refresh()
+            val now = t.text?.toString() ?: ""
+            if (text.isNotEmpty() && !now.contains(text.take(20))) ok = false
+        }
+        if (!ok) {
+            var pasted = false
+            try {
+                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("jarvis", text))
+                t.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                val sel = Bundle()
+                sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
+                sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, t.text?.length ?: 0)
+                t.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel)
+                pasted = t.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            } catch (_: Exception) {}
+            if (!pasted) return "Fehler: Text konnte nicht eingegeben werden. Versuch: Feld mit tippen/tippen_xy antippen, dann text_eingeben ohne id. " +
+                "Der Text liegt in der Zwischenablage (lange drücken → Einfügen)."
+        }
         if (submit) {
             Thread.sleep(300)
             t.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
         }
         return "Text eingegeben" + if (submit) " und bestätigt." else "."
+    }
+
+    /** Holt die Claude-App wieder in den Vordergrund (gleicher Chat). */
+    fun backToClaude(): Boolean {
+        val i = packageManager.getLaunchIntentForPackage("com.anthropic.claude") ?: return false
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        startActivity(i)
+        return true
     }
 
     fun scroll(direction: String, id: Int?): String {

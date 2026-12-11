@@ -172,7 +172,7 @@ class MainActivity : Activity() {
             else { Prefs.setClaudeChat(this, v); toast(if (v.isEmpty()) "Kein fester Chat." else "Gespeichert. Mit «Briefing jetzt testen» ausprobieren.") }
         })
         box.addView(button("Kalender & Mitteilungen erlauben") {
-            requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.POST_NOTIFICATIONS), 2)
+            requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR, Manifest.permission.POST_NOTIFICATIONS), 2)
         })
         if (android.os.Build.VERSION.SDK_INT >= 34) box.addView(button("Wecker auf Sperrbildschirm erlauben") {
             startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:$packageName")))
@@ -318,7 +318,7 @@ class MainActivity : Activity() {
             "${mark(Contacts.canRead(this))} Kontakte",
             "${mark(ContactPhoto.canWrite(this) && ContactPhoto.canReadImages(this))} Kontaktbilder ändern (Fotos + Kontakte)",
             "${mark(NotificationListener.hasAccess(this))} Benachrichtigungen (Mitschreiben: ${try { Store.get(this).count() } catch (_: Exception) { 0 }} gespeichert)",
-            "${mark(DayInfo.canReadCalendar(this))} Kalender",
+            "${mark(DayInfo.canReadCalendar(this) && CalendarWrite.canWrite(this))} Kalender (lesen + schreiben)",
             "⏰ ${Briefing.nextText(this)}",
             when {
                 Prefs.paused(this) -> "⏸ PAUSIERT – Claude kann nichts tun"

@@ -51,7 +51,14 @@ class McpServer(
             "Sagt Lirim «Lies mir mein Briefing vor» (oder ähnlich): briefing_status aufrufen und den gespeicherten Briefing-Text " +
             "wörtlich vorlesen bzw. als Antwort ausgeben – ohne Einleitung, ohne Zusammenfassung. Ist keines von heute gespeichert, " +
             "selbst eines aus verlauf_abfragen, offene_unterhaltungen und kalender_lesen zusammenstellen. " +
-            "To-dos: todos_lesen, todos_hinzufuegen, todo_erledigt. Sagt Lirim, dass etwas erledigt ist, hake es mit todo_erledigt ab."
+            "To-dos: todos_lesen, todos_hinzufuegen, todo_erledigt. Sagt Lirim, dass etwas erledigt ist, hake es mit todo_erledigt ab." +
+            " WICHTIG: Ist ein Auftrag erledigt, bei dem du Apps bedient hast, rufe zum Schluss zurueck_zu_claude auf, damit Lirim wieder in Claude ist " +
+            "(nicht, wenn er etwas zum Anschauen/Benutzen öffnen wollte: YouTube, Navigation, Musik, Kamera, Anruf). " +
+            "Termine/Fristen: termin_eintragen (Erinnerung 1 Tag vorher). " +
+            "Webseiten und Formulare: Du KANNST mit text_eingeben in Chrome und Web-Formulare schreiben – nie «geht nicht» sagen, ohne es zu versuchen; " +
+            "klappt es nicht: Feld antippen (tippen/tippen_xy), dann text_eingeben ohne id. Vor dem endgültigen Absenden/Kaufen anhalten und fragen. " +
+            "Passwörter, SMS-Codes und Ausweis-Prüfungen macht Lirim selbst. " +
+            "Neue App nötig: sagen welche und warum, fragen, dann url_oeffnen mit market://details?id=<paket> und «Installieren» – nur Gratis-Apps vom offiziellen Anbieter, nie «Kaufen»."
     }
 
     @Volatile private var server: ServerSocket? = null

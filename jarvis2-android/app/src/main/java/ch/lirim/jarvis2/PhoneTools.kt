@@ -105,6 +105,17 @@ class PhoneTools(private val ctx: Context) : ToolHost {
             mapOf("todos" to strings("Je To-do ein kurzer Satz")), listOf("todos")),
         tool("todo_erledigt", "To-do abhaken", "Hakt ein To-do ab. Nur, wenn Lirim sagt, dass es erledigt ist.",
             mapOf("id" to p("integer", "Nummer aus todos_lesen")), listOf("id")),
+        tool("zurueck_zu_claude", "Zurück zu Claude", "Holt die Claude-App wieder nach vorne (derselbe Chat). Rufe das am Ende JEDES Auftrags auf, " +
+            "bei dem du Apps bedient hast – ausser Lirim wollte etwas zum Anschauen/Benutzen öffnen (YouTube, Navigation, Musik, Kamera, Anruf).", emptyMap()),
+        tool("termin_eintragen", "Termin eintragen", "Trägt einen Termin in den Handy-Kalender ein, mit Erinnerung 1 Tag vorher " +
+            "(bei Uhrzeit zusätzlich 2 Std. vorher). Vorher Titel, Datum, Zeit kurz wiederholen; nur fragen, wenn etwas fehlt.",
+            mapOf("titel" to p("string", "Titel"), "datum" to p("string", "TT.MM.JJJJ"),
+                "zeit" to p("string", "HH:MM; leer = ganztägig (z. B. Frist)"),
+                "dauer_min" to p("integer", "Dauer in Minuten, Standard 60"),
+                "ort" to p("string", "Ort (optional)"), "notiz" to p("string", "Notiz (optional)"),
+                "erinnerung_tage" to p("integer", "Tage vorher erinnern, Standard 1; 0 = keine")), listOf("titel", "datum")),
+        tool("termin_loeschen", "Termin löschen", "Löscht einen Termin, den Jarvis erstellt hat (Nr. aus termin_eintragen).",
+            mapOf("id" to p("integer", "Termin-Nr.")), listOf("id")),
         tool("briefing_status", "Briefing-Status", "Zeigt die Briefing-Zeiten, den nächsten Termin und das zuletzt gespeicherte Briefing.", readOnly = true),
         tool("wecker_stellen", "Wecker stellen", "Stellt einen Wecker.",
             mapOf("stunde" to p("integer", "0–23"), "minute" to p("integer", "0–59"), "beschriftung" to p("string", "optional")),
@@ -172,7 +183,15 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                 after("Link geöffnet.", 2000)
             }
             "kontakt_suchen" -> ToolResult(Contacts.describe(ctx, args.str("name")))
-            "whatsapp_senden" -> whatsapp(args.str("an"), args.str("text"), args.bool("senden", true))
+            "whatsapp_senden" -> {
+                val r = whatsapp(args.str("an"), args.str("text"), args.bool("senden", true))
+                if (!r.isError && r.text.startsWith("WhatsApp an ") && svc.backToClaude()) ToolResult(r.text + "\n(Zurück in Claude.)") else r
+            }
+            "zurueck_zu_claude" -> if (JarvisService.instance != null && svc.backToClaude()) ToolResult("Claude ist wieder vorne.")
+                else ToolResult("Fehler: Claude-App nicht gefunden oder Bedienungshilfe aus.", isError = true)
+            "termin_eintragen" -> ToolResult(CalendarWrite.add(ctx, args.str("titel"), args.str("datum"), args.str("zeit"),
+                args.int("dauer_min", 60), args.str("ort"), args.str("notiz"), args.int("erinnerung_tage", 1).coerceIn(0, 14)))
+            "termin_loeschen" -> ToolResult(CalendarWrite.delete(ctx, args.long("id", -1)))
             "kontaktbild_setzen" -> contactPhoto(args.str("kontakt"), args.str("ordner"), args.bool("nur_zeigen"))
             "anrufen" -> ToolResult(Contacts.call(ctx, args.str("wen")))
             "nachrichten_lesen" -> ToolResult(
