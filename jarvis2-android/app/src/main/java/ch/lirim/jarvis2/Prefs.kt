@@ -77,4 +77,18 @@ object Prefs {
     /** true = Handy-Stimme liest vor; false (Standard) = kurzer Weckton, Briefing in der Claude-App anhören. */
     fun deviceVoice(c: Context): Boolean = p(c).getBoolean("device_voice", false)
     fun setDeviceVoice(c: Context, v: Boolean) = p(c).edit().putBoolean("device_voice", v).apply()
+
+    // ------------------------------------------------------------------ Freihändig (Auto)
+
+    /** Apps als Pop-up über Claude öffnen, damit der Sprachmodus nicht abbricht. */
+    fun popup(c: Context): Boolean = p(c).getBoolean("popup", true)
+    fun setPopup(c: Context, v: Boolean) = p(c).edit().putBoolean("popup", v).apply()
+
+    /** Nach einem Auftrag im Sprachmodus: Ergebnis ansagen und Mikrofon in Claude neu starten, falls er abgebrochen ist. */
+    fun handsfree(c: Context): Boolean = p(c).getBoolean("handsfree", true)
+    fun setHandsfree(c: Context, v: Boolean) = p(c).edit().putBoolean("handsfree", v).apply()
+
+    /** Gemerkte Beschriftung des Sprachmodus-Knopfs in der Claude-App (leer = automatisch suchen). */
+    fun voiceButton(c: Context): String = p(c).getString("voice_button", "") ?: ""
+    fun setVoiceButton(c: Context, v: String) = p(c).edit().putString("voice_button", v.trim()).apply()
 }

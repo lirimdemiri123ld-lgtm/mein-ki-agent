@@ -54,6 +54,9 @@ class McpServer(
             "To-dos: todos_lesen, todos_hinzufuegen, todo_erledigt. Sagt Lirim, dass etwas erledigt ist, hake es mit todo_erledigt ab." +
             " WICHTIG: Ist ein Auftrag erledigt, bei dem du Apps bedient hast, rufe zum Schluss zurueck_zu_claude auf, damit Lirim wieder in Claude ist " +
             "(nicht, wenn er etwas zum Anschauen/Benutzen öffnen wollte: YouTube, Navigation, Musik, Kamera, Anruf). " +
+            "Gib dabei IMMER «ansage» mit (ein bis drei kurze gesprochene Sätze mit dem Ergebnis, ohne Markdown): Lirim steuert unterwegs per Sprache; " +
+            "bricht der Sprachmodus durch den Auftrag ab, spricht Jarvis die Ansage und startet das Mikrofon in Claude neu. " +
+            "Apps öffnet Jarvis als kleines Pop-up über Claude, damit der Sprachmodus weiterläuft – bedienen wie gewohnt; im Pop-up ist der Platz knapp, also öfter scrollen. " +
             "Termine/Fristen: termin_eintragen (Erinnerung 1 Tag vorher). " +
             "Webseiten und Formulare: Du KANNST mit text_eingeben in Chrome und Web-Formulare schreiben – nie «geht nicht» sagen, ohne es zu versuchen; " +
             "klappt es nicht: Feld antippen (tippen/tippen_xy), dann text_eingeben ohne id. Vor dem endgültigen Absenden/Kaufen anhalten und fragen. " +

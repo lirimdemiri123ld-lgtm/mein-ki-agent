@@ -39,8 +39,11 @@ class PhoneTools(private val ctx: Context) : ToolHost {
 
     private val defs: List<JMap> = listOf(
         tool("apps_auflisten", "Apps auflisten", "Listet alle Apps auf Lirims Handy mit Namen und Paketnamen.", readOnly = true),
-        tool("app_oeffnen", "App öffnen", "Öffnet auf Lirims Handy eine installierte App per Name (z. B. 'WhatsApp', 'Spotify', 'SBB Mobile'). Gibt danach den neuen Bildschirm zurück.",
-            mapOf("name" to p("string", "App-Name oder Paketname")), listOf("name")),
+        tool("app_oeffnen", "App öffnen", "Öffnet auf Lirims Handy eine installierte App per Name (z. B. 'WhatsApp', 'Spotify', 'SBB Mobile'). Gibt danach den neuen Bildschirm zurück. " +
+            "Ist Claude gerade vorne, öffnet Jarvis die App als kleines Pop-up-Fenster über Claude (damit der Sprachmodus weiterläuft); bedienen geht wie gewohnt. " +
+            "vollbild=true nur, wenn Lirim die App selbst anschauen/benutzen will (YouTube, Navigation, Musik, Kamera).",
+            mapOf("name" to p("string", "App-Name oder Paketname"),
+                "vollbild" to p("boolean", "true = normal im Vollbild öffnen (Standard: Pop-up über Claude)")), listOf("name")),
         tool("bildschirm_lesen", "Bildschirm lesen", "Liest den aktuellen Bildschirm von Lirims Handy als nummerierte Liste von Elementen [id] mit Text und Eigenschaften (k = klickbar).", readOnly = true),
         tool("screenshot", "Screenshot", "Macht ein Bild vom Bildschirm. Nutzen, wenn die Elementliste leer oder unklar ist (z. B. Spiele, Karten, Bilder).", readOnly = true),
         tool("tippen", "Tippen", "Tippt auf ein Element: per Nummer (id) aus bildschirm_lesen ODER per sichtbarem Text.",
@@ -105,8 +108,16 @@ class PhoneTools(private val ctx: Context) : ToolHost {
             mapOf("todos" to strings("Je To-do ein kurzer Satz")), listOf("todos")),
         tool("todo_erledigt", "To-do abhaken", "Hakt ein To-do ab. Nur, wenn Lirim sagt, dass es erledigt ist.",
             mapOf("id" to p("integer", "Nummer aus todos_lesen")), listOf("id")),
-        tool("zurueck_zu_claude", "Zurück zu Claude", "Holt die Claude-App wieder nach vorne (derselbe Chat). Rufe das am Ende JEDES Auftrags auf, " +
-            "bei dem du Apps bedient hast – ausser Lirim wollte etwas zum Anschauen/Benutzen öffnen (YouTube, Navigation, Musik, Kamera, Anruf).", emptyMap()),
+        tool("zurueck_zu_claude", "Zurück zu Claude", "Schliesst die Pop-up-Fenster und holt die Claude-App wieder nach vorne (derselbe Chat). Rufe das am Ende JEDES Auftrags auf, " +
+            "bei dem du Apps bedient hast – ausser Lirim wollte etwas zum Anschauen/Benutzen öffnen (YouTube, Navigation, Musik, Kamera, Anruf). " +
+            "Gib IMMER «ansage» mit: ein bis drei kurze gesprochene Sätze mit dem Ergebnis bzw. der Antwort (kein Markdown, keine Emojis). " +
+            "Jarvis spricht sie nur, wenn Lirims Sprachmodus durch den Auftrag unterbrochen wurde, und startet danach das Mikrofon in Claude neu.",
+            mapOf("ansage" to p("string", "Kurzes Ergebnis zum Vorlesen, z. B. «Nachricht an Gruja ist gesendet.»"),
+                "sprachmodus" to p("boolean", "Optional: true, wenn Lirim gerade per Sprache mit dir spricht; false bei getipptem Chat. Weglassen = Jarvis erkennt es selbst."))),
+        tool("sprachmodus_starten", "Sprachmodus starten", "Tippt in der Claude-App auf den Knopf für den Sprachmodus (Claude muss vorne sein). " +
+            "Nur verwenden, wenn Lirim es verlangt oder zum Einrichten. Findet Jarvis den Knopf nicht, listet es die Knöpfe auf; " +
+            "dann mit «knopf» die richtige Beschriftung angeben – sie wird gemerkt.",
+            mapOf("knopf" to p("string", "Optional: Beschriftung des Knopfs, z. B. aus bildschirm_lesen"))),
         tool("termin_eintragen", "Termin eintragen", "Trägt einen Termin in den Handy-Kalender ein, mit Erinnerung 1 Tag vorher " +
             "(bei Uhrzeit zusätzlich 2 Std. vorher). Vorher Titel, Datum, Zeit kurz wiederholen; nur fragen, wenn etwas fehlt.",
             mapOf("titel" to p("string", "Titel"), "datum" to p("string", "TT.MM.JJJJ"),
@@ -135,6 +146,8 @@ class PhoneTools(private val ctx: Context) : ToolHost {
         if (Prefs.paused(ctx)) return ToolResult("Jarvis 2.0 ist pausiert. Lirim kann es in der App wieder einschalten.", isError = true)
         if (name in screenTools && JarvisService.instance == null) return ToolResult(ACC_OFF, isError = true)
         if (name == "whatsapp_senden" && JarvisService.instance == null) return ToolResult(ACC_OFF, isError = true)
+        if (JarvisService.instance != null && (name in screenTools || name in setOf("app_oeffnen", "url_oeffnen", "whatsapp_senden")) &&
+            name != "bildschirm_lesen" && name != "screenshot") Handsfree.begin(ctx)
         if (name in screenTools && name != "taste") {
             val fg = svc.foregroundPackage()
             if (Safety.blocked(fg)) return ToolResult(Safety.reason(Apps.labelFor(ctx, fg)), isError = true)
@@ -142,8 +155,10 @@ class PhoneTools(private val ctx: Context) : ToolHost {
         return when (name) {
             "apps_auflisten" -> ToolResult(Apps.list(ctx))
             "app_oeffnen" -> {
-                val msg = Apps.open(ctx, args.str("name"))
-                if (msg.startsWith("App ") && msg.endsWith("geöffnet.")) after(msg, 2000) else ToolResult(msg, isError = true)
+                val popup = !args.bool("vollbild") && Popup.wanted(ctx)
+                val msg = Apps.open(ctx, args.str("name"), popup)
+                if (msg.startsWith("App ") && msg.endsWith("geöffnet.")) after(msg + popupNote(popup, Apps.lastOpened), 2000)
+                else ToolResult(msg, isError = true)
             }
             "bildschirm_lesen" -> ToolResult(svc.readScreen())
             "screenshot" -> {
@@ -179,16 +194,34 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                 after("Gewartet.", 0)
             }
             "url_oeffnen" -> {
-                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(args.str("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                after("Link geöffnet.", 2000)
+                val popup = Popup.wanted(ctx)
+                Popup.start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(args.str("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), popup)
+                after("Link geöffnet." + popupNote(popup, null), 2000)
             }
             "kontakt_suchen" -> ToolResult(Contacts.describe(ctx, args.str("name")))
             "whatsapp_senden" -> {
                 val r = whatsapp(args.str("an"), args.str("text"), args.bool("senden", true))
-                if (!r.isError && r.text.startsWith("WhatsApp an ") && svc.backToClaude()) ToolResult(r.text + "\n(Zurück in Claude.)") else r
+                if (!r.isError && r.text.startsWith("WhatsApp an ")) {
+                    val name = r.text.removePrefix("WhatsApp an ").substringBefore(" (")
+                    ToolResult(r.text + "\n" + Handsfree.finish(ctx, svc, "Die WhatsApp-Nachricht an $name ist gesendet.", null))
+                } else r
             }
-            "zurueck_zu_claude" -> if (JarvisService.instance != null && svc.backToClaude()) ToolResult("Claude ist wieder vorne.")
-                else ToolResult("Fehler: Claude-App nicht gefunden oder Bedienungshilfe aus.", isError = true)
+            "zurueck_zu_claude" -> {
+                if (JarvisService.instance == null) ToolResult("Fehler: Bedienungshilfe aus.", isError = true)
+                else {
+                    val voice = if (args.has("sprachmodus")) args.bool("sprachmodus") else null
+                    val msg = Handsfree.finish(ctx, svc, args.str("ansage").takeIf { it != "null" }.orEmpty(), voice)
+                    ToolResult(msg, isError = msg.startsWith("Fehler"))
+                }
+            }
+            "sprachmodus_starten" -> {
+                if (JarvisService.instance == null) ToolResult(ACC_OFF, isError = true)
+                else {
+                    if (!svc.claudeOnTop()) { svc.backToClaude(); svc.waitSettled(2500) }
+                    val msg = svc.startClaudeVoice(args.str("knopf").takeIf { it.isNotBlank() && it != "null" })
+                    ToolResult(msg, isError = !msg.startsWith("Sprachmodus gestartet"))
+                }
+            }
             "termin_eintragen" -> ToolResult(CalendarWrite.add(ctx, args.str("titel"), args.str("datum"), args.str("zeit"),
                 args.int("dauer_min", 60), args.str("ort"), args.str("notiz"), args.int("erinnerung_tage", 1).coerceIn(0, 14)))
             "termin_loeschen" -> ToolResult(CalendarWrite.delete(ctx, args.long("id", -1)))
@@ -287,10 +320,25 @@ class PhoneTools(private val ctx: Context) : ToolHost {
     private fun after(msg: String, delayMs: Long = 900): ToolResult {
         if (JarvisService.instance == null) return ToolResult("$msg\n\n(Bedienungshilfe aus – Bildschirm kann nicht gelesen werden.)")
         if (delayMs > 0) svc.waitSettled(delayMs + 1500)
+        Handsfree.note(svc)
         val fg = svc.foregroundPackage()
         if (Safety.blocked(fg)) return ToolResult("$msg\n\n${Safety.reason(Apps.labelFor(ctx, fg))}")
         val failed = msg.startsWith("Fehler") || msg.contains("fehlgeschlagen") || msg.startsWith("Kein")
         return ToolResult("$msg\n\nAktueller Bildschirm:\n${svc.readScreen()}", isError = failed)
+    }
+
+    /** Hinweis für Claude, ob die App als Pop-up über Claude läuft oder doch im Vollbild gelandet ist. */
+    private fun popupNote(requested: Boolean, pkg: String?): String {
+        if (!requested || JarvisService.instance == null) return ""
+        svc.waitSettled(2500)
+        val app = pkg?.takeIf { it.isNotBlank() } ?: svc.foregroundPackage()
+        return if (svc.isPopup(app) && svc.claudeVisible()) {
+            Handsfree.openedPopup(app)
+            " (Als Pop-up über Claude.)"
+        } else {
+            ActionLog.add("Kein Pop-up möglich: ${Apps.labelFor(ctx, app)}")
+            " (Pop-up nicht möglich – läuft im Vollbild. Gib bei zurueck_zu_claude eine ansage mit.)"
+        }
     }
 
     private fun contactPhoto(who: String, folder: String, previewOnly: Boolean): ToolResult {
@@ -320,8 +368,11 @@ class PhoneTools(private val ctx: Context) : ToolHost {
             ctx.packageManager.getLaunchIntentForPackage(it) != null
         } ?: return ToolResult("WhatsApp ist nicht installiert.", isError = true)
         val uri = Uri.parse("https://wa.me/$digits?text=" + Uri.encode(text))
-        ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val popup = Popup.wanted(ctx)
+        Popup.start(ctx, Intent(Intent.ACTION_VIEW, uri).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), popup)
         svc.waitSettled(4000)
+        if (popup && svc.isPopup(pkg) && svc.claudeVisible()) Handsfree.openedPopup(pkg)
+        Handsfree.note(svc)
         if (!send) return after("Chat mit ${hit.name} (${hit.number}) geöffnet, Text eingefüllt – noch NICHT gesendet.", 0)
 
         val sendLabel = Regex("^(senden|send|envoyer|dërgo)$", RegexOption.IGNORE_CASE)

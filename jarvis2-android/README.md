@@ -35,6 +35,11 @@ Du ──▶ Claude-App ──▶ Anthropic-Cloud ──▶ ngrok-Tunnel ──�
 (Einstellungen → Apps → … → Akku → «Nicht eingeschränkt»). In Termux die Benachrichtigung
 herunterziehen → «Acquire wakelock».
 
+**Freihändig (Auto):** Ist Claude vorne, öffnet Jarvis Apps als Samsung-Pop-up über Claude (`Handsfree.kt`, `Popup`),
+damit der Sprachmodus weiterläuft. Bricht er trotzdem ab, spricht Jarvis die «ansage» aus `zurueck_zu_claude` und tippt
+in Claude wieder auf den Sprachmodus-Knopf (`sprachmodus_starten`). Für mehr Apps: Einstellungen → Erweiterte Funktionen →
+Labs → «Multi Window für alle Apps».
+
 **Tunnel-Prüfung:** Jarvis ruft beim Öffnen, alle 30 Minuten und gegen 21 Uhr die eigene Adresse (`/health`) von aussen auf
 und warnt per Mitteilung, wenn der Tunnel aus ist (nachts still). `termux-chroot` im Startbefehl ist nötig,
 sonst kann ngrok in Termux keine Internetadressen auflösen.

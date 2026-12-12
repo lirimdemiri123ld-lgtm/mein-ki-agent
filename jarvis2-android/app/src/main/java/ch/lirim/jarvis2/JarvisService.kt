@@ -38,6 +38,7 @@ class JarvisService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         startMcp()
+        Handsfree.init(this)
         ActionLog.add("Bedienungshilfe eingeschaltet")
         AccReminder.cancel(this)
         JarvisTile.refresh(this)
@@ -45,8 +46,103 @@ class JarvisService : AccessibilityService() {
 
     fun startMcp() = McpHub.ensure(this)
 
-    /** Paketname der App im Vordergrund. */
-    fun foregroundPackage(): String = rootInActiveWindow?.packageName?.toString() ?: ""
+    /** Paketname der App im Vordergrund (ein Pop-up über Claude zählt als Vordergrund). */
+    fun foregroundPackage(): String = topApp() ?: rootInActiveWindow?.packageName?.toString() ?: ""
+
+    // ---------------------------------------------------------------- Fenster (Pop-up über Claude)
+
+    private class AppWin(val pkg: String, val bounds: Rect, val focused: Boolean, val root: AccessibilityNodeInfo)
+
+    /** Alle App-Fenster auf dem Bildschirm, vorderstes zuerst. */
+    private fun appWindows(): List<AppWin> {
+        val out = mutableListOf<AppWin>()
+        try {
+            for (w in windows) {
+                if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                val r = w.root ?: continue
+                val b = Rect()
+                w.getBoundsInScreen(b)
+                out.add(AppWin(r.packageName?.toString() ?: "", b, w.isFocused || w.isActive, r))
+            }
+        } catch (_: Exception) {}
+        return out
+    }
+
+    private fun screenArea(): Long = resources.displayMetrics.let { it.widthPixels.toLong() * it.heightPixels }
+
+    private fun isBig(b: Rect) = b.width().toLong() * b.height() >= screenArea() * 15 / 100
+
+    private fun isWindowed(b: Rect): Boolean {
+        val dm = resources.displayMetrics
+        return b.width() < dm.widthPixels * 0.95 || b.height() < dm.heightPixels * 0.85
+    }
+
+    /** Vorderste App; liegt ein anderes App-Fenster über Claude, zählt dieses. */
+    private fun topApp(): String? {
+        val wins = appWindows()
+        if (wins.isEmpty()) return null
+        return (wins.firstOrNull { it.pkg != Popup.CLAUDE && it.pkg != packageName && isBig(it.bounds) } ?: wins.first()).pkg
+    }
+
+    /** Ist die Claude-App gerade (auch teilweise) auf dem Bildschirm? */
+    fun claudeVisible(): Boolean = appWindows().any { it.pkg == Popup.CLAUDE }
+
+    /** Claude sichtbar und kein anderes App-Fenster davor. */
+    fun claudeOnTop(): Boolean {
+        val wins = appWindows()
+        return wins.any { it.pkg == Popup.CLAUDE } && wins.none { it.pkg != Popup.CLAUDE && isBig(it.bounds) }
+    }
+
+    /** Läuft diese App gerade als kleines Fenster (Pop-up)? */
+    fun isPopup(pkg: String): Boolean = appWindows().any { it.pkg == pkg && isWindowed(it.bounds) }
+
+    /** Schliesst die Pop-up-Fenster dieser Apps mit «Zurück» (höchstens 8-mal). true = alle weg. */
+    fun closePopups(pkgs: Collection<String>): Boolean {
+        repeat(8) {
+            val open = appWindows().filter { it.pkg in pkgs && isWindowed(it.bounds) }
+            if (open.isEmpty()) return true
+            // «Zurück» geht an das aktive Fenster – nur drücken, wenn das Pop-up aktiv ist (sonst träfe es Claude)
+            if (open.none { it.focused }) return false
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            Thread.sleep(600)
+        }
+        return appWindows().none { it.pkg in pkgs && isWindowed(it.bounds) }
+    }
+
+    /**
+     * Startet in der Claude-App den Sprachmodus, indem der passende Knopf angetippt wird.
+     * [wish] = Beschriftung des Knopfs (wird gemerkt); sonst gemerkte Beschriftung oder automatische Suche.
+     */
+    fun startClaudeVoice(wish: String?): String {
+        val root = appWindows().firstOrNull { it.pkg == Popup.CLAUDE }?.root
+            ?: return "Sprachmodus: Claude ist nicht auf dem Bildschirm."
+        val found = mutableListOf<Pair<String, AccessibilityNodeInfo>>()
+        fun collect(n: AccessibilityNodeInfo, depth: Int) {
+            if (found.size > 80 || depth > 60) return
+            if (n.isVisibleToUser && n.isClickable && n.isEnabled) {
+                val l = ((n.contentDescription ?: "").toString() + " " + (n.text ?: "").toString()).trim()
+                if (l.isNotEmpty()) found.add(l to n)
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { collect(it, depth + 1) }
+        }
+        collect(root, 0)
+        val stop = Regex("beenden|stopp|stop|schliess|close|\\bend\\b|abbrechen|cancel", RegexOption.IGNORE_CASE)
+        val exact = Regex("sprachmodus|voice mode|sprachchat|voice chat|sprachunterhaltung|sprachgespräch|start voice|mit claude sprechen|talk to claude", RegexOption.IGNORE_CASE)
+        val loose = Regex("voice|sprach|stimme", RegexOption.IGNORE_CASE)
+        val notDictation = Regex("dikt|dictat|eingabe|transkri|nachricht|message", RegexOption.IGNORE_CASE)
+        val wanted = (wish?.takeIf { it.isNotBlank() } ?: Prefs.voiceButton(this)).trim()
+        val ok = found.filter { !stop.containsMatchIn(it.first) }
+        val hit = (if (wanted.isNotEmpty()) ok.firstOrNull { it.first.contains(wanted, ignoreCase = true) } else null)
+            ?: ok.firstOrNull { exact.containsMatchIn(it.first) }
+            ?: ok.firstOrNull { loose.containsMatchIn(it.first) && !notDictation.containsMatchIn(it.first) }
+        if (hit == null) {
+            return "Sprachmodus: Knopf nicht gefunden. Knöpfe in Claude: " +
+                found.joinToString(" | ") { it.first.take(30) }.take(500)
+        }
+        if (!wish.isNullOrBlank()) Prefs.setVoiceButton(this, wish)
+        return if (hit.second.performAction(AccessibilityNodeInfo.ACTION_CLICK)) "Sprachmodus gestartet (Knopf «${hit.first.take(40)}»)."
+        else "Sprachmodus: Tippen auf «${hit.first.take(40)}» fehlgeschlagen."
+    }
 
     @Volatile private var lastEvent = 0L
 
@@ -128,6 +224,9 @@ class JarvisService : AccessibilityService() {
             nodes.clear()
             val roots = mutableListOf<AccessibilityNodeInfo>()
             var keyboard = false
+            val top = topApp()
+            // Liegt ein Pop-up über Claude, wird nur das Pop-up gelesen (Claude dahinter bleibt offen)
+            val overClaude = top != null && top != Popup.CLAUDE && claudeVisible()
             try {
                 for (w in windows) {
                     // Die Tastatur (≈ 40 Tasten) wird nicht mitgeschickt – spart bei jedem Schritt viele Tokens
@@ -138,18 +237,22 @@ class JarvisService : AccessibilityService() {
                         else -> false
                     }
                     if (!keep) continue
-                    w.root?.let { roots.add(it) }
+                    val wr = w.root ?: continue
+                    if (overClaude && w.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                        wr.packageName?.toString() == Popup.CLAUDE) continue
+                    roots.add(wr)
                 }
             } catch (e: Exception) {
                 // ignorieren, Fallback unten
             }
             if (roots.isEmpty()) rootInActiveWindow?.let { roots.add(it) }
 
-            val pkg = rootInActiveWindow?.packageName?.toString() ?: "?"
+            val pkg = top ?: rootInActiveWindow?.packageName?.toString() ?: "?"
             val dm = resources.displayMetrics
             sb.append("App im Vordergrund: ").append(Apps.labelFor(this, pkg))
                 .append(" (").append(pkg).append(")")
                 .append(", Bildschirm ").append(dm.widthPixels).append("x").append(dm.heightPixels).append(" px\n")
+            if (overClaude) sb.append("(Pop-up-Fenster über Claude – Claude bleibt dahinter offen)\n")
 
             for (r in roots) {
                 val rp = r.packageName?.toString() ?: ""

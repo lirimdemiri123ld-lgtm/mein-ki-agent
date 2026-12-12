@@ -237,6 +237,24 @@ class MainActivity : Activity() {
         })
         box.addView(hint("Mitgeschrieben werden nur: WhatsApp, SMS, Gmail, Outlook, Teams, Schul-App, myHelsana, mySWICA, My Swisscom, MySalt, Post, My Citroën, Reminder, Kalender. Nur Text, nichts wird gelöscht."))
 
+        section(box, "Freihändig (Auto)")
+        box.addView(hint("Sprichst du im Sprachmodus mit Claude, öffnet Jarvis Apps als kleines Pop-up über Claude, damit das Gespräch weiterläuft. " +
+            "Bricht der Sprachmodus trotzdem ab, sagt Jarvis kurz, was erledigt ist, und startet das Mikrofon in Claude neu. " +
+            "Für möglichst viele Apps: Einstellungen → Erweiterte Funktionen → Labs → «Multi Window für alle Apps» einschalten."))
+        box.addView(android.widget.CheckBox(this).apply {
+            text = "Apps als Pop-up über Claude öffnen"
+            isChecked = Prefs.popup(this@MainActivity)
+            setOnCheckedChangeListener { _, v -> Prefs.setPopup(this@MainActivity, v) }
+        })
+        box.addView(android.widget.CheckBox(this).apply {
+            text = "Nach dem Auftrag: Ergebnis ansagen und Mikrofon neu starten, falls der Sprachmodus abbricht"
+            isChecked = Prefs.handsfree(this@MainActivity)
+            setOnCheckedChangeListener { _, v -> Prefs.setHandsfree(this@MainActivity, v) }
+        })
+        box.addView(button("Ansage testen", secondary = true) {
+            Thread { Speaker.say(applicationContext, "Hallo Lirim, so klingt die Ansage von Jarvis.") }.start()
+        })
+
         section(box, "TWINT & Bezahlen")
         box.addView(hint("TWINT und Banking-Apps laufen nicht, solange die Jarvis-Bedienungshilfe an ist. Wisch das Schnellmenü ganz herunter → Stift (Bearbeiten) → Schalter «Jarvis» hinzufügen. " +
             "Vor TWINT antippen = aus, danach antippen = Einstellungen öffnen und wieder einschalten. Mitschreiben und Briefing laufen auch dann weiter; nach 15 Min. erinnert Jarvis dich."))
