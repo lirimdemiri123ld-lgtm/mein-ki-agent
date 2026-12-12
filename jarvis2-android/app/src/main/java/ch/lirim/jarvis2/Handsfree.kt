@@ -192,7 +192,15 @@ object Handsfree {
         init(ctx)
         note(svc)
         val pk = synchronized(opened) { opened.toList().also { opened.clear() } }
-        val closed = if (pk.isEmpty()) true else svc.closePopups(pk)
+        var closed = if (pk.isEmpty()) true else svc.closePopups(pk)
+        if (!closed) {
+            // Letzter Ausweg: Startbildschirm (schliesst Pop-ups) und Claude zurückholen – der Sprachmodus wird danach neu gestartet
+            ActionLog.add("Pop-up liess sich nicht schliessen – über Startbildschirm zurück zu Claude")
+            svc.press("home")
+            Thread.sleep(700)
+            lostForeground = true
+            closed = true
+        }
         if (!svc.claudeOnTop()) {
             if (!svc.backToClaude()) return "Fehler: Claude-App nicht gefunden."
         }

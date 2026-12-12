@@ -96,13 +96,34 @@ class JarvisService : AccessibilityService() {
     /** Läuft diese App gerade als kleines Fenster (Pop-up)? */
     fun isPopup(pkg: String): Boolean = appWindows().any { it.pkg == pkg && isWindowed(it.bounds) }
 
-    /** Schliesst die Pop-up-Fenster dieser Apps mit «Zurück» (höchstens 8-mal). true = alle weg. */
+    /** Ein Pop-up hat erst nach einer Berührung den Fokus: harmlose Stelle im Fenster antippen (Titeltext, nie die Griffleiste oben). */
+    private fun focusPopup(w: AppWin) {
+        var target: Rect? = null
+        fun find(n: AccessibilityNodeInfo, depth: Int) {
+            if (target != null || depth > 40) return
+            if (n.isVisibleToUser && !n.isClickable && !n.isEditable && !n.text.isNullOrBlank()) {
+                val r = Rect(); n.getBoundsInScreen(r)
+                if (r.top > w.bounds.top + w.bounds.height() * 0.06 && r.bottom < w.bounds.top + w.bounds.height() * 0.30) { target = r; return }
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { find(it, depth + 1) }
+        }
+        find(w.root, 0)
+        val t = target
+        if (t != null) tapXY(t.centerX().toFloat(), t.centerY().toFloat())
+        else tapXY((w.bounds.left + w.bounds.width() * 0.08).toFloat(), (w.bounds.top + w.bounds.height() * 0.12).toFloat())
+        Thread.sleep(350)
+    }
+
+    /** Schliesst die Pop-up-Fenster dieser Apps mit «Zurück». true = alle weg. */
     fun closePopups(pkgs: Collection<String>): Boolean {
-        repeat(8) {
+        repeat(10) {
             val open = appWindows().filter { it.pkg in pkgs && isWindowed(it.bounds) }
             if (open.isEmpty()) return true
-            // «Zurück» geht an das aktive Fenster – nur drücken, wenn das Pop-up aktiv ist (sonst träfe es Claude)
-            if (open.none { it.focused }) return false
+            // «Zurück» geht an das aktive Fenster – zuerst das Pop-up antippen, damit es Claude nicht trifft
+            val w = open.first()
+            if (!w.focused) focusPopup(w)
+            val again = appWindows().firstOrNull { it.pkg == w.pkg && isWindowed(it.bounds) } ?: return@repeat
+            if (!again.focused && appWindows().any { it.pkg == Popup.CLAUDE && it.focused }) return false
             performGlobalAction(GLOBAL_ACTION_BACK)
             Thread.sleep(600)
         }
