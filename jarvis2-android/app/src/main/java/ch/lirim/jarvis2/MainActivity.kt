@@ -94,6 +94,14 @@ class MainActivity : Activity() {
         box.addView(button("Benachrichtigungen lesen erlauben") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         })
+        box.addView(button("Dateien erlauben (PDFs teilen und lesen)") {
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+            toast("«Zugriff auf alle Dateien» für Jarvis 2.0 einschalten, dann zurück.")
+        })
         box.addView(hint("Ist der Schalter grau («Eingeschränkte Einstellung»)? Einstellungen → Apps → Jarvis 2.0 → ⋮ oben rechts → «Eingeschränkte Einstellungen zulassen». Dann nochmals versuchen."))
 
         section(box, "2  Tunnel starten (Termux)")

@@ -13,7 +13,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** Ergebnis eines Werkzeugs: Text und optional ein Bild (JPEG, Base64). */
-class ToolResult(val text: String, val imageB64: String? = null, val isError: Boolean = false)
+class ToolResult(val text: String, val imageB64: String? = null, val isError: Boolean = false,
+                 val moreImages: List<String> = emptyList())
 
 /** Das, was der MCP-Server von der App braucht. Ohne Android-Abhängigkeit, damit es auf dem PC testbar ist. */
 interface ToolHost {
@@ -61,7 +62,15 @@ class McpServer(
             "Webseiten und Formulare: Du KANNST mit text_eingeben in Chrome und Web-Formulare schreiben – nie «geht nicht» sagen, ohne es zu versuchen; " +
             "klappt es nicht: Feld antippen (tippen/tippen_xy), dann text_eingeben ohne id. Vor dem endgültigen Absenden/Kaufen anhalten und fragen. " +
             "Passwörter, SMS-Codes und Ausweis-Prüfungen macht Lirim selbst. " +
-            "Neue App nötig: sagen welche und warum, fragen, dann url_oeffnen mit market://details?id=<paket> und «Installieren» – nur Gratis-Apps vom offiziellen Anbieter, nie «Kaufen»."
+            "Neue App nötig: sagen welche und warum, fragen, dann url_oeffnen mit market://details?id=<paket> und «Installieren» – nur Gratis-Apps vom offiziellen Anbieter, nie «Kaufen». " +
+            "SCHNELLER: Mehrere Schritte, deren Ablauf du kennst, in EINEM Aufruf mit «ablauf» erledigen (Elemente dort per sichtbarem text antippen, nicht per id). " +
+            "Statt fester Wartezeiten «warten_bis» mit dem erwarteten Text. Gelungene Wege für wiederkehrende Aufträge mit rezept_speichern merken " +
+            "und nächstes Mal mit rezept_abspielen ausführen (vorher rezepte_auflisten). " +
+            "Dateien (PDF, Kalenderdatei, Bilder) an jemanden schicken: datei_teilen. Fotos und PDFs aus Nachrichten anschauen: medien_lesen – nicht WhatsApp durchklicken. " +
+            "Will Lirim lernen, wo er tippen muss (z. B. sein Vater oder Gruja), mit «zeigen» die Stelle auf dem Bildschirm markieren statt selbst zu tippen. " +
+            "FEHLKLICKS VERMEIDEN: Knöpfe, die sofort etwas abschicken (Senden, Vernetzen/Verbinden, Posten, Bestellen, Bestätigen), nur antippen, wenn Lirim genau das so bestätigt hat; " +
+            "bei LinkedIn-Kontaktanfragen zuerst «Notiz hinzufügen» wählen. " +
+            "STOPP: Meldet ein Werkzeug, dass Lirim «Stopp» gedrückt hat, sofort aufhören, nichts mehr bedienen, zurueck_zu_claude mit kurzer ansage aufrufen und nachfragen."
     }
 
     @Volatile private var server: ServerSocket? = null
@@ -287,6 +296,7 @@ class McpServer(
         host.log((if (r.isError) "✗ " else "✓ ") + r.text.lineSequence().firstOrNull().orEmpty().take(90))
         val content = mutableListOf<Any?>(jobj("type" to "text", "text" to r.text))
         if (r.imageB64 != null) content.add(jobj("type" to "image", "data" to r.imageB64, "mimeType" to "image/jpeg"))
+        for (img in r.moreImages) content.add(jobj("type" to "image", "data" to img, "mimeType" to "image/jpeg"))
         return jobj("content" to content, "isError" to r.isError)
     }
 

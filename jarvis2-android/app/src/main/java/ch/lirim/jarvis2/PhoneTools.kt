@@ -3,7 +3,10 @@ package ch.lirim.jarvis2
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.content.ContentUris
+import android.os.SystemClock
 import android.provider.AlarmClock
+import android.provider.MediaStore
 
 /**
  * Die Werkzeuge, die Claude über MCP auf dem Handy aufrufen kann.
@@ -12,6 +15,8 @@ import android.provider.AlarmClock
 class PhoneTools(private val ctx: Context) : ToolHost {
 
     companion object {
+        val ABLAUF_TOOLS = listOf("app_oeffnen", "tippen", "tippen_xy", "lange_druecken", "text_eingeben", "scrollen", "wischen",
+            "taste", "warten", "warten_bis", "url_oeffnen")
         const val ACC_OFF = "Die Bedienungshilfe von Jarvis ist gerade AUS (Lirim schaltet sie z. B. für TWINT aus). " +
             "Bildschirm-Aktionen gehen nicht – Lesen (nachrichten_lesen, verlauf_abfragen, offene_unterhaltungen, kalender_lesen) " +
             "und briefing_speichern funktionieren weiterhin. Sag Lirim, er soll den Schalter «Jarvis» im Schnellmenü antippen."
@@ -133,11 +138,64 @@ class PhoneTools(private val ctx: Context) : ToolHost {
             listOf("stunde", "minute")),
         tool("timer_stellen", "Timer stellen", "Stellt einen Timer.",
             mapOf("sekunden" to p("integer", "Dauer in Sekunden"), "beschriftung" to p("string", "optional")), listOf("sekunden")),
+        tool("ablauf", "Ablauf (mehrere Schritte)", "Führt mehrere Bildschirm-Schritte in EINEM Aufruf aus – viel schneller als jeden Schritt einzeln. " +
+            "Jeder Schritt ist ein Objekt mit «werkzeug» und dessen Angaben, z. B. {\"werkzeug\":\"app_oeffnen\",\"name\":\"Teams\"}, " +
+            "{\"werkzeug\":\"tippen\",\"text\":\"Suchen\"}, {\"werkzeug\":\"text_eingeben\",\"text\":\"Lorenzen\"}, {\"werkzeug\":\"warten_bis\",\"text\":\"Sebastian\"}. " +
+            "Erlaubt: ${ABLAUF_TOOLS.joinToString()}. Elemente per sichtbarem text antippen (Nummern ändern sich nach jedem Schritt). " +
+            "Hält beim ersten Fehler an und meldet, welcher Schritt nicht ging; am Schluss kommt der aktuelle Bildschirm. Höchstens 20 Schritte. " +
+            "Den letzten Knopf, der etwas abschickt (Senden usw.), nur mitnehmen, wenn Lirim das Senden schon bestätigt hat.",
+            mapOf("schritte" to jobj("type" to "array", "description" to "Die Schritte der Reihe nach",
+                "items" to jobj("type" to "object", "properties" to jobj("werkzeug" to p("string", "Name des Werkzeugs")), "required" to mutableListOf("werkzeug")))),
+            listOf("schritte")),
+        tool("warten_bis", "Warten, bis etwas erscheint", "Wartet, bis ein Text auf dem Bildschirm erscheint (oder mit weg=true verschwindet), statt fest zu warten. " +
+            "Gibt danach den Bildschirm zurück.",
+            mapOf("text" to p("string", "Erwarteter Text, z. B. «Gesendet» oder ein Name"),
+                "weg" to p("boolean", "true = warten, bis der Text verschwunden ist"),
+                "sekunden" to p("integer", "Höchstens so lange warten, Standard 10, max. 30")), listOf("text"), readOnly = true),
+        tool("datei_teilen", "Datei teilen", "Schickt eine Datei vom Handy (PDF, Kalenderdatei .ics, Bild, Word …) an jemanden – IMMER statt die Datei mühsam durch Apps zu klicken. " +
+            "Sucht in Downloads, Dokumenten, WhatsApp-Dokumenten und Bildern die neueste passende Datei. " +
+            "Mit «an» (Kontaktname) geht sie per WhatsApp direkt in diesen Chat und wird gesendet (senden=false: nur vorbereiten). " +
+            "Mit «app» (z. B. 'Teams', 'Outlook', 'Gmail') öffnet sich die App mit der Datei, den Rest bedienst du dort. " +
+            "Ohne «datei» wird die neueste Datei in Downloads genommen. nur_suchen=true listet nur die Treffer.",
+            mapOf("datei" to p("string", "Teil des Dateinamens, z. B. 'Termine Jona' oder 'mo-lager-wissen'"),
+                "an" to p("string", "Kontaktname für WhatsApp, z. B. 'Gruja'"),
+                "app" to p("string", "Andere App statt WhatsApp, z. B. 'Teams', 'Outlook'"),
+                "text" to p("string", "Optional: Begleittext"),
+                "senden" to p("boolean", "Standard true; false = nur vorbereiten"),
+                "nur_suchen" to p("boolean", "true = nur passende Dateien auflisten"))),
+        tool("medien_lesen", "Fotos und PDFs lesen", "Zeigt dir empfangene oder gespeicherte Fotos und PDFs direkt als Bild – ohne WhatsApp zu öffnen. " +
+            "art=bild: neuestes Bild (Standard aus WhatsApp), nummer=2 das zweitneueste usw. art=pdf: neuestes PDF bzw. das mit passendem Namen, Seiten als Bilder. " +
+            "Für «was hat X geschickt?» zuerst verlauf_abfragen, dann medien_lesen.",
+            mapOf("art" to en("bild oder pdf", "bild", "pdf"),
+                "ordner" to p("string", "Bilder: Galerie-Ordner, Standard 'WhatsApp'; 'alle' = alle Ordner"),
+                "datei" to p("string", "PDF: Teil des Dateinamens (optional)"),
+                "nummer" to p("integer", "1 = neuestes (Standard), 2 = zweitneuestes …"),
+                "seite" to p("integer", "PDF: ab welcher Seite, Standard 1 (es kommen bis zu 3 Seiten)")), readOnly = true),
+        tool("zeigen", "Auf dem Bildschirm zeigen", "Markiert ein Element orange auf dem Bildschirm, mit kurzem Hinweis – Jarvis tippt NICHT selbst. " +
+            "Für «zeig mir, wo ich tippen muss» (z. B. für Lirims Vater oder Gruja).",
+            mapOf("id" to p("integer", "Nummer aus bildschirm_lesen"), "text" to p("string", "oder sichtbarer Text des Elements"),
+                "hinweis" to p("string", "Kurzer Text neben der Markierung, z. B. «Hier tippen»"),
+                "sekunden" to p("integer", "Wie lange sichtbar, Standard 8")), readOnly = true),
+        tool("rezept_speichern", "Rezept speichern", "Merkt sich einen Ablauf, der geklappt hat, unter einem Namen – nächstes Mal geht es mit rezept_abspielen in einem Schritt. " +
+            "Schritte wie bei «ablauf»; veränderliche Teile als {platzhalter}, z. B. {\"werkzeug\":\"text_eingeben\",\"text\":\"{nachricht}\"}. " +
+            "Nur speichern, was gerade erfolgreich lief.",
+            mapOf("name" to p("string", "z. B. 'Teams-Nachricht'"), "beschreibung" to p("string", "Wofür, z. B. 'Nachricht in Teams an {person}'"),
+                "schritte" to jobj("type" to "array", "description" to "Schritte wie bei ablauf", "items" to jobj("type" to "object"))),
+            listOf("name", "schritte")),
+        tool("rezept_abspielen", "Rezept abspielen", "Führt ein gespeichertes Rezept aus und setzt die Werte für die {platzhalter} ein.",
+            mapOf("name" to p("string", "Name des Rezepts"), "werte" to jobj("type" to "object", "description" to "z. B. {\"person\":\"Lorenzen\",\"nachricht\":\"Hallo\"}")),
+            listOf("name")),
+        tool("rezepte_auflisten", "Rezepte auflisten", "Listet die gespeicherten Rezepte mit ihren Platzhaltern. Mit loeschen=<name> wird eines gelöscht.",
+            mapOf("loeschen" to p("string", "Optional: Name eines Rezepts, das gelöscht werden soll"))),
     )
 
     override fun tools(): List<JMap> = defs
 
     // ------------------------------------------------------------------ Ausführen
+
+    /** Werkzeuge, die etwas auf dem Handy tun – sie stoppen, wenn Lirim «Stopp» gedrückt hat. */
+    private val actionTools = setOf("tippen", "tippen_xy", "lange_druecken", "text_eingeben", "scrollen", "wischen", "taste",
+        "app_oeffnen", "url_oeffnen", "whatsapp_senden", "anrufen", "ablauf", "datei_teilen", "rezept_abspielen", "kontaktbild_setzen")
 
     private val screenTools = setOf("bildschirm_lesen", "screenshot", "tippen", "tippen_xy", "lange_druecken",
         "text_eingeben", "scrollen", "wischen", "taste", "warten")
@@ -146,8 +204,10 @@ class PhoneTools(private val ctx: Context) : ToolHost {
         if (Prefs.paused(ctx)) return ToolResult("Jarvis 2.0 ist pausiert. Lirim kann es in der App wieder einschalten.", isError = true)
         if (name in screenTools && JarvisService.instance == null) return ToolResult(ACC_OFF, isError = true)
         if (name == "whatsapp_senden" && JarvisService.instance == null) return ToolResult(ACC_OFF, isError = true)
+        if (name in actionTools && StopFlag.active()) return ToolResult(StopFlag.MSG, isError = true)
         if (JarvisService.instance != null && (name in screenTools || name in setOf("app_oeffnen", "url_oeffnen", "whatsapp_senden")) &&
             name != "bildschirm_lesen" && name != "screenshot") Handsfree.begin(ctx)
+        if (name in actionTools && JarvisService.instance != null) WorkNotice.show(ctx)
         if (name in screenTools && name != "taste") {
             val fg = svc.foregroundPackage()
             if (Safety.blocked(fg)) return ToolResult(Safety.reason(Apps.labelFor(ctx, fg)), isError = true)
@@ -203,12 +263,14 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                 val r = whatsapp(args.str("an"), args.str("text"), args.bool("senden", true))
                 if (!r.isError && r.text.startsWith("WhatsApp an ")) {
                     val name = r.text.removePrefix("WhatsApp an ").substringBefore(" (")
+                    WorkNotice.hide(ctx)
                     ToolResult(r.text + "\n" + Handsfree.finish(ctx, svc, "Die WhatsApp-Nachricht an $name ist gesendet.", null))
                 } else r
             }
             "zurueck_zu_claude" -> {
                 if (JarvisService.instance == null) ToolResult("Fehler: Bedienungshilfe aus.", isError = true)
                 else {
+                    StopFlag.clear(); WorkNotice.hide(ctx)
                     val voice = if (args.has("sprachmodus")) args.bool("sprachmodus") else null
                     val msg = Handsfree.finish(ctx, svc, args.str("ansage").takeIf { it != "null" }.orEmpty(), voice)
                     ToolResult(msg, isError = msg.startsWith("Fehler"))
@@ -279,8 +341,203 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 ToolResult("Timer über ${args.int("sekunden")} Sekunden gestellt.")
             }
+            "ablauf" -> ablauf(args.objs("schritte"))
+            "warten_bis" -> warteBis(args.str("text"), args.bool("weg"), args.int("sekunden", 10))
+            "datei_teilen" -> dateiTeilen(args)
+            "medien_lesen" -> medienLesen(args)
+            "zeigen" -> {
+                val id = if (args.has("id")) args.int("id", -1).takeIf { it > 0 } else null
+                val r = svc.boundsOf(id, args.str("text").takeIf { it.isNotBlank() && it != "null" })
+                    ?: return ToolResult("Element nicht gefunden – Bildschirm neu lesen und id oder text angeben.", isError = true)
+                if (Marker.show(svc, r, args.str("hinweis").takeIf { it != "null" }.orEmpty(), args.int("sekunden", 8)))
+                    ToolResult("Markiert (für ${args.int("sekunden", 8).coerceIn(2, 30)} Sekunden). Jarvis hat nicht getippt.")
+                else ToolResult("Markieren nicht möglich.", isError = true)
+            }
+            "rezept_speichern" -> {
+                val steps = args.objs("schritte")
+                val bad = steps.map { it.str("werkzeug") }.filter { it !in ABLAUF_TOOLS }
+                when {
+                    args.str("name").isBlank() || steps.isEmpty() -> ToolResult("Name und Schritte sind nötig.", isError = true)
+                    bad.isNotEmpty() -> ToolResult("Nicht erlaubt in Rezepten: ${bad.joinToString()}.", isError = true)
+                    steps.size > 20 -> ToolResult("Höchstens 20 Schritte.", isError = true)
+                    else -> { Recipes.save(ctx, args.str("name"), args.str("beschreibung"), steps)
+                        ToolResult("Rezept «${args.str("name").trim()}» gespeichert (${steps.size} Schritte).") }
+                }
+            }
+            "rezept_abspielen" -> {
+                val r = Recipes.get(ctx, args.str("name"))
+                    ?: return ToolResult("Kein Rezept «${args.str("name")}».\n${Recipes.list(ctx)}", isError = true)
+                val steps = Recipes.fill(r.objs("schritte"), args.obj("werte") ?: emptyMap())
+                val missing = Regex("\\{(\\w+)\\}").findAll(Json.write(steps.toMutableList())).map { it.groupValues[1] }.toSet()
+                if (missing.isNotEmpty()) ToolResult("Es fehlen Werte für: ${missing.joinToString()}.", isError = true)
+                else ablauf(steps, "Rezept «${r.str("name")}»")
+            }
+            "rezepte_auflisten" -> {
+                val del = args.str("loeschen").takeIf { it.isNotBlank() && it != "null" }
+                if (del != null) ToolResult(if (Recipes.delete(ctx, del)) "Rezept «$del» gelöscht.\n${Recipes.list(ctx)}" else "Kein Rezept «$del».")
+                else ToolResult(Recipes.list(ctx))
+            }
             else -> ToolResult("Unbekanntes Werkzeug: $name", isError = true)
         }
+    }
+
+    // ------------------------------------------------------------------ Mehrere Schritte, Warten, Dateien, Medien
+
+    private fun ablauf(steps: List<JMap>, title: String = "Ablauf"): ToolResult {
+        if (steps.isEmpty()) return ToolResult("Keine Schritte angegeben.", isError = true)
+        if (steps.size > 20) return ToolResult("Höchstens 20 Schritte pro Ablauf.", isError = true)
+        val start = SystemClock.elapsedRealtime()
+        val done = StringBuilder()
+        var last: ToolResult? = null
+        for ((i, step) in steps.withIndex()) {
+            val tool = step.str("werkzeug")
+            if (tool !in ABLAUF_TOOLS) return ToolResult("$title: Schritt ${i + 1} – «$tool» ist im Ablauf nicht erlaubt.\n$done", isError = true)
+            if (StopFlag.active()) return ToolResult("${StopFlag.MSG}\nErledigt bis dahin:\n$done", isError = true)
+            if (SystemClock.elapsedRealtime() - start > 70_000L) {
+                return ToolResult("$title: Zeit fast um – angehalten vor Schritt ${i + 1} von ${steps.size}. Rest mit einem neuen Ablauf ausführen.\n" +
+                    "Erledigt:\n$done\n${screenPart(last)}")
+            }
+            val args = LinkedHashMap(step).apply { remove("werkzeug") }
+            val r = call(tool, args)
+            last = r
+            val head = r.text.substringBefore("\n\nAktueller Bildschirm:").lineSequence().firstOrNull().orEmpty().take(140)
+            done.append("${i + 1}. $tool: $head\n")
+            if (r.isError) return ToolResult("$title: Schritt ${i + 1} von ${steps.size} ging nicht.\n$done\n${screenPart(r)}", isError = true)
+        }
+        return ToolResult("$title: alle ${steps.size} Schritte erledigt.\n$done\n${screenPart(last)}")
+    }
+
+    private fun screenPart(r: ToolResult?): String {
+        val t = r?.text.orEmpty()
+        val i = t.indexOf("Aktueller Bildschirm:")
+        return if (i >= 0) t.substring(i) else if (JarvisService.instance != null) "Aktueller Bildschirm:\n${svc.readScreen()}" else ""
+    }
+
+    private fun warteBis(text: String, gone: Boolean, sekunden: Int): ToolResult {
+        val q = text.trim().lowercase()
+        if (q.isEmpty()) return ToolResult("Text fehlt.", isError = true)
+        val until = SystemClock.elapsedRealtime() + sekunden.coerceIn(1, 30) * 1000L
+        while (true) {
+            if (StopFlag.active()) return ToolResult(StopFlag.MSG, isError = true)
+            val screen = svc.readScreen()
+            val there = screen.lowercase().contains(q)
+            if (there != gone) {
+                Handsfree.note(svc)
+                return ToolResult((if (gone) "«$text» ist weg." else "«$text» ist da.") + "\n\nAktueller Bildschirm:\n$screen")
+            }
+            if (SystemClock.elapsedRealtime() > until) {
+                return ToolResult((if (gone) "«$text» ist nach $sekunden s immer noch da." else "«$text» ist nach $sekunden s nicht erschienen.") +
+                    "\n\nAktueller Bildschirm:\n$screen", isError = true)
+            }
+            Thread.sleep(400)
+        }
+    }
+
+    private fun dateiTeilen(args: JMap): ToolResult {
+        if (!PhoneFiles.allowed()) return ToolResult(PhoneFiles.NEED, isError = true)
+        val hint = args.str("datei").takeIf { it.isNotBlank() && it != "null" }
+        val hits = if (hint == null) PhoneFiles.search(null, null, 10).filter { it.where == "Downloads" }
+                   else PhoneFiles.search(hint, null, 10)
+        if (args.bool("nur_suchen") || hits.isEmpty()) {
+            if (hits.isEmpty()) return ToolResult("Keine passende Datei gefunden" + (if (hint != null) " für «$hint»." else " in Downloads."), isError = true)
+            return ToolResult("Gefundene Dateien (neueste zuerst):\n" + hits.joinToString("\n") {
+                "- ${it.file.name} (${it.where}, ${PhoneFiles.ageText(it.file)}, ${it.file.length() / 1024} KB)" })
+        }
+        val f = hits.first().file
+        val info = "${f.name} (${hits.first().where}, ${PhoneFiles.ageText(f)})"
+        val uri = PhoneFiles.uriFor(ctx, f)
+        val caption = args.str("text").takeIf { it.isNotBlank() && it != "null" }
+        val send = Intent(Intent.ACTION_SEND).setType(PhoneFiles.mime(f)).putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        send.clipData = android.content.ClipData.newRawUri(f.name, uri)
+        if (caption != null) send.putExtra(Intent.EXTRA_TEXT, caption)
+        val popup = Popup.wanted(ctx)
+        val who = args.str("an").takeIf { it.isNotBlank() && it != "null" }
+        val appName = args.str("app").takeIf { it.isNotBlank() && it != "null" }
+
+        if (who != null && (appName == null || appName.contains("whatsapp", true))) {
+            val (hit, err) = Contacts.resolve(ctx, who)
+            if (hit == null) return ToolResult(err ?: "Kontakt nicht gefunden.", isError = true)
+            val pkg = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { ctx.packageManager.getLaunchIntentForPackage(it) != null }
+                ?: return ToolResult("WhatsApp ist nicht installiert.", isError = true)
+            send.setPackage(pkg).putExtra("jid", Contacts.intlDigits(hit.number) + "@s.whatsapp.net")
+            Popup.start(ctx, send, popup)
+            svc.waitSettled(4000)
+            if (popup && svc.isPopup(pkg) && svc.claudeVisible()) Handsfree.openedPopup(pkg)
+            Handsfree.note(svc)
+            if (!args.bool("senden", true)) return after("Datei $info für ${hit.name} in WhatsApp vorbereitet – noch NICHT gesendet.", 0)
+            if (StopFlag.active()) return ToolResult(StopFlag.MSG, isError = true)
+            var button: Int? = null
+            repeat(12) {
+                if (button == null) {
+                    button = svc.findClickable(Regex("^(senden|send|envoyer|dërgo)$", RegexOption.IGNORE_CASE), "send")
+                    if (button == null) Thread.sleep(500)
+                }
+            }
+            val b = button ?: return after("Datei $info ist in WhatsApp für ${hit.name} bereit, aber ich finde den Senden-Knopf nicht. Bildschirm lesen und selbst senden.", 0)
+            svc.tap(b)
+            svc.waitSettled(3000)
+            return after("Datei $info an ${hit.name} per WhatsApp gesendet." +
+                " Prüfe im Bildschirm, ob der Chat mit ${hit.name} die Datei zeigt.", 0)
+        }
+
+        if (appName != null) {
+            val app = Apps.launchables(ctx).let { l ->
+                l.firstOrNull { it.label.equals(appName, true) } ?: l.firstOrNull { it.label.lowercase().contains(appName.lowercase()) }
+            } ?: return ToolResult("App «$appName» nicht gefunden.", isError = true)
+            if (Safety.blocked(app.pkg)) return ToolResult(Safety.reason(app.label), isError = true)
+            send.setPackage(app.pkg)
+            try { Popup.start(ctx, send, popup) } catch (e: Exception) {
+                return ToolResult("${app.label} nimmt diese Datei nicht an (${e.javaClass.simpleName}).", isError = true)
+            }
+            svc.waitSettled(3000)
+            if (popup && svc.isPopup(app.pkg) && svc.claudeVisible()) Handsfree.openedPopup(app.pkg)
+            return after("Datei $info an ${app.label} übergeben. Empfänger wählen und erst nach Lirims Okay senden.", 1500)
+        }
+        return ToolResult("Gib «an» (Kontakt für WhatsApp) oder «app» an. Gefunden: $info", isError = true)
+    }
+
+    private fun medienLesen(args: JMap): ToolResult {
+        val n = args.int("nummer", 1).coerceIn(1, 30)
+        if (args.str("art", "bild") == "pdf") {
+            if (!PhoneFiles.allowed()) return ToolResult(PhoneFiles.NEED, isError = true)
+            val hits = PhoneFiles.search(args.str("datei").takeIf { it.isNotBlank() && it != "null" }, setOf("pdf"), n)
+            val f = hits.getOrNull(n - 1)?.file ?: return ToolResult("Kein passendes PDF gefunden.", isError = true)
+            val from = args.int("seite", 1).coerceAtLeast(1)
+            val (total, imgs) = try { PhoneFiles.pdfPages(f, from, 3) } catch (e: Exception) {
+                return ToolResult("PDF ${f.name} lässt sich nicht öffnen (${e.message}).", isError = true)
+            }
+            if (imgs.isEmpty()) return ToolResult("${f.name} hat nur $total Seite(n).", isError = true)
+            return ToolResult("PDF ${f.name} (${hits[n - 1].where}, ${PhoneFiles.ageText(f)}), Seite $from–${from + imgs.size - 1} von $total." +
+                (if (from + imgs.size - 1 < total) " Weitere Seiten mit seite=${from + imgs.size}." else ""),
+                imgs.first(), moreImages = imgs.drop(1))
+        }
+        if (!ContactPhoto.canReadImages(ctx)) return ToolResult("Jarvis 2.0 darf Fotos noch nicht lesen. Lirim muss in Jarvis 2.0 «Kontakte & Anrufe erlauben» antippen und «Fotos» erlauben.", isError = true)
+        val folder = args.str("ordner", "WhatsApp").ifBlank { "WhatsApp" }.takeIf { it.lowercase() != "alle" && it != "null" }
+        val img = nthImage(folder, n) ?: return ToolResult("Kein Bild gefunden" + (if (folder != null) " im Ordner «$folder»." else "."), isError = true)
+        val age = (System.currentTimeMillis() / 1000 - img.addedSec) / 60
+        val b64 = try { PhoneFiles.imageB64(ctx, img.uri) } catch (e: Exception) {
+            return ToolResult("Bild lässt sich nicht laden (${e.message}).", isError = true)
+        }
+        return ToolResult("Bild ${img.name} (Ordner ${img.folder}, vor ${if (age < 120) "$age Min." else "${age / 60} Std."}).", b64)
+    }
+
+    private fun nthImage(folder: String?, n: Int): ContactPhoto.Img? {
+        val hint = folder?.lowercase()
+        val proj = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME,
+            MediaStore.Images.Media.BUCKET_DISPLAY_NAME, MediaStore.Images.Media.DATE_ADDED)
+        ctx.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, proj, null, null,
+            "${MediaStore.Images.Media.DATE_ADDED} DESC")?.use { cur ->
+            var seen = 0; var k = 0
+            while (cur.moveToNext() && k++ < 800) {
+                val f = cur.getString(2).orEmpty()
+                if (hint != null && !f.lowercase().contains(hint)) continue
+                if (++seen < n) continue
+                return ContactPhoto.Img(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cur.getLong(0)),
+                    cur.getString(1).orEmpty(), f, cur.getLong(3))
+            }
+        }
+        return null
     }
 
     private fun verlauf(args: JMap): ToolResult {

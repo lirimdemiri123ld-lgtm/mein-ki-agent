@@ -345,6 +345,22 @@ class JarvisService : AccessibilityService() {
         return null
     }
 
+    /** Bildschirm-Position eines Elements (per Nummer oder sichtbarem Text) – für «zeigen». */
+    fun boundsOf(id: Int?, text: String?): Rect? {
+        if (id != null) {
+            val n = node(id) ?: return null
+            return Rect().also { n.getBoundsInScreen(it) }
+        }
+        val q = text?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        readScreen()
+        fun label(n: AccessibilityNodeInfo) =
+            ((n.text?.toString() ?: "") + " " + (n.contentDescription?.toString() ?: "")).lowercase()
+        val all = synchronized(nodes) { nodes.entries.toList() }
+        val hit = all.map { it to Fuzzy.score(q, label(it.value)) }.filter { it.second >= 55 }.maxByOrNull { it.second }?.first
+            ?: return null
+        return Rect().also { hit.value.getBoundsInScreen(it) }
+    }
+
     /** Text in das passende Eingabefeld schreiben (für abgespielte Abläufe). */
     fun typeAny(text: String, submit: Boolean): String {
         if (findFocus(AccessibilityNodeInfo.FOCUS_INPUT) != null) return typeText(null, text, submit)
