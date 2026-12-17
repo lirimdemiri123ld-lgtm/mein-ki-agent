@@ -306,8 +306,9 @@ class JarvisService : AccessibilityService() {
             n.getBoundsInScreen(r)
             // Kompakt (spart Tokens): Klassenname nur bei Eingabefeldern, Koordinaten nur ohne Text
             sb.append('[').append(id).append(']')
-            if (n.isEditable) sb.append(" Eingabe")
-            if (text.isNotEmpty()) sb.append(" \"").append(text.take(80)).append('"')
+            if (n.isEditable) sb.append(if (n.isPassword) " Passwortfeld" else " Eingabe")
+            if (n.isPassword) { if (text.isNotEmpty()) sb.append(" \"(ausgefüllt)\"") }
+            else if (text.isNotEmpty()) sb.append(" \"").append(text.take(80)).append('"')
             if (desc.isNotEmpty() && desc != text) sb.append(" (").append(desc.take(60)).append(')')
             if (hint.isNotEmpty() && hint != text) sb.append(" {").append(hint.take(40)).append('}')
             val flags = mutableListOf<String>()
@@ -442,6 +443,33 @@ class JarvisService : AccessibilityService() {
         if (!dispatched) return false
         latch.await(duration + 3000, TimeUnit.MILLISECONDS)
         return ok
+    }
+
+    /**
+     * Tippt ein Geheimnis (Passwort) ins Feld, ohne dass es in einer Antwort oder im Protokoll erscheint.
+     * Ziel: Feld [id], sonst fokussiertes Feld, sonst das erste Passwortfeld auf dem Bildschirm.
+     */
+    fun typeSecret(id: Int?, secret: String): String {
+        var t: AccessibilityNodeInfo? = (if (id != null) node(id) else null) ?: findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (t == null || !t.isEditable) {
+            readScreen()
+            t = synchronized(nodes) { nodes.entries.sortedBy { it.key }.firstOrNull { it.value.isPassword && it.value.isEditable }?.value }
+        }
+        val f = t ?: return "Fehler: Kein Passwortfeld gefunden. Tippe zuerst auf das Feld."
+        f.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        f.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val args = Bundle()
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, secret)
+        if (f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return "Passwort eingesetzt" + if (f.isPassword) "." else " (Achtung: Feld ist kein Passwortfeld)."
+        // Notlösung: einfügen und Zwischenablage sofort wieder leeren
+        return try {
+            val cm = getSystemService(android.content.ClipboardManager::class.java)
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("jarvis", secret))
+            val ok = f.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            Thread.sleep(300)
+            cm.clearPrimaryClip()
+            if (ok) "Passwort eingesetzt." else "Fehler: Passwort konnte nicht eingesetzt werden."
+        } catch (_: Exception) { "Fehler: Passwort konnte nicht eingesetzt werden." }
     }
 
     fun typeText(id: Int?, text: String, submit: Boolean): String {

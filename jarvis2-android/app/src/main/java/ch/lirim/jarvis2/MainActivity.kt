@@ -267,6 +267,11 @@ class MainActivity : Activity() {
         box.addView(hint("TWINT und Banking-Apps laufen nicht, solange die Jarvis-Bedienungshilfe an ist. Wisch das Schnellmenü ganz herunter → Stift (Bearbeiten) → Schalter «Jarvis» hinzufügen. " +
             "Vor TWINT antippen = aus, danach antippen = Einstellungen öffnen und wieder einschalten. Mitschreiben und Briefing laufen auch dann weiter; nach 15 Min. erinnert Jarvis dich."))
 
+        section(box, "Passwort-Tresor")
+        box.addView(hint("Registriert Claude dich irgendwo, erzeugt Jarvis das Passwort, speichert es verschlüsselt hier im Handy und tippt es selbst ein. " +
+            "Claude sieht es nie. Anschauen, kopieren, ändern oder löschen kannst nur du – mit Fingerabdruck oder Handy-PIN."))
+        box.addView(button("Passwörter anzeigen") { unlockVault() })
+
         section(box, "Kontrolle")
         pause = Switch(this).apply {
             text = "Jarvis 2.0 pausieren (Claude kann nichts tun)"
@@ -293,6 +298,63 @@ class MainActivity : Activity() {
             setTextIsSelectable(true)
         }
         box.addView(log)
+    }
+
+    /** Tresor nur nach Fingerabdruck/PIN öffnen. */
+    private fun unlockVault() {
+        try {
+            val prompt = android.hardware.biometrics.BiometricPrompt.Builder(this)
+                .setTitle("Passwort-Tresor öffnen")
+                .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                .build()
+            prompt.authenticate(android.os.CancellationSignal(), mainExecutor,
+                object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) { showVault() }
+                    override fun onAuthenticationError(code: Int, msg: CharSequence?) { toast(msg?.toString() ?: "Abgebrochen") }
+                })
+        } catch (e: Exception) {
+            toast("Entsperren nicht möglich: ${e.message}")
+        }
+    }
+
+    private fun showVault() {
+        val list = Vault.list(this)
+        if (list.isEmpty()) { toast("Noch keine Passwörter gespeichert."); return }
+        val labels = list.map { it.site + if (it.user.isNotBlank()) "  ·  ${it.user}" else "" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Gespeicherte Zugänge")
+            .setItems(labels) { _, i -> showEntry(list[i]) }
+            .setNegativeButton("Schliessen", null).show()
+    }
+
+    private fun showEntry(e: Vault.Entry) {
+        val pw = Vault.password(this, e.site) ?: "(nicht lesbar)"
+        val field = EditText(this).apply {
+            setText(pw); textSize = 16f; typeface = Typeface.MONOSPACE
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        }
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0)
+            addView(TextView(this@MainActivity).apply { text = "Benutzer: ${e.user.ifBlank { "–" }}\nÄndern: neues Passwort eintippen und «Speichern»." })
+            addView(field)
+        }
+        AlertDialog.Builder(this).setTitle(e.site).setView(wrap)
+            .setPositiveButton("Speichern") { _, _ ->
+                val v = field.text.toString()
+                if (v.isNotBlank() && v != pw) { Vault.save(this, e.site, e.user, v); ActionLog.add("Passwort geändert für ${e.site}"); toast("Gespeichert.") }
+            }
+            .setNeutralButton("Kopieren") { _, _ ->
+                copy("Passwort", field.text.toString())
+                // Zwischenablage nach 60 Sekunden wieder leeren
+                android.os.Handler(mainLooper).postDelayed({
+                    try { getSystemService(ClipboardManager::class.java).clearPrimaryClip() } catch (_: Exception) {}
+                }, 60_000)
+            }
+            .setNegativeButton("Löschen") { _, _ ->
+                AlertDialog.Builder(this).setTitle("${e.site} löschen?").setMessage("Das Passwort ist danach weg.")
+                    .setPositiveButton("Löschen") { _, _ -> Vault.delete(this, e.site); ActionLog.add("Passwort gelöscht für ${e.site}") }
+                    .setNegativeButton("Abbrechen", null).show()
+            }.show()
     }
 
     override fun onResume() {

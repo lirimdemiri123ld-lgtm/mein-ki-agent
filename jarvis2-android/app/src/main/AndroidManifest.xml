@@ -16,6 +16,8 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Für datei_teilen und medien_lesen (PDFs, Kalenderdateien aus Downloads und WhatsApp) -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />

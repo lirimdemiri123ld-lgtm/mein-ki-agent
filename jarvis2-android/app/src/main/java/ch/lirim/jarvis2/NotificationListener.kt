@@ -24,6 +24,7 @@ class NotificationListener : NotificationListenerService() {
 
     companion object {
         private val items = ArrayDeque<Item>()
+        @Volatile var instance: NotificationListener? = null
 
         fun hasAccess(c: Context): Boolean {
             val flat = Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners") ?: return false
@@ -43,6 +44,7 @@ class NotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        instance = this
         McpHub.ensure(this)
         Briefing.schedule(this)
         TunnelCheck.schedule(this)
@@ -113,6 +115,11 @@ class NotificationListener : NotificationListenerService() {
             out.add(Triple(time, sender, body))
         }
         return out
+    }
+
+    override fun onListenerDisconnected() {
+        instance = null
+        super.onListenerDisconnected()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?, reason: Int) {

@@ -78,7 +78,32 @@ class PhoneTools(private val ctx: Context) : ToolHost {
             "Immer verwenden, wenn Lirim sagt «schick/schreib X auf WhatsApp» – statt eines Nachrichtenentwurfs. " +
             "Öffnet den Chat, füllt den Text ein und tippt auf Senden. Mit senden=false wird nur vorbereitet.",
             mapOf("an" to p("string", "Kontaktname oder Telefonnummer"), "text" to p("string", "Nachricht"),
-                "senden" to p("boolean", "Standard true; false = nur vorbereiten")), listOf("an", "text")),
+                "senden" to p("boolean", "Standard true; false = nur vorbereiten"),
+                "nochmals" to p("boolean", "Nur true, wenn Lirim genau dieselbe Nachricht bewusst nochmals senden will")), listOf("an", "text")),
+        tool("benachrichtigung_antworten", "Aus Benachrichtigung antworten", "Antwortet IM HINTERGRUND auf eine aktuelle Benachrichtigung " +
+            "(WhatsApp, SMS, Teams …) – wie die «Antworten»-Taste in der Mitteilung: keine App, kein Pop-up, der Sprachmodus läuft sicher weiter. " +
+            "ZUERST das versuchen, wenn jemand Lirim geschrieben hat. Gibt es keine passende Benachrichtigung, sagt es das – dann whatsapp_senden. " +
+            "Text vorher wie immer Lirim zeigen und erst nach seinem Ja senden.",
+            mapOf("an" to p("string", "Name des Chats wie in der Benachrichtigung, z. B. 'Gruja'"), "text" to p("string", "Antwort"),
+                "app" to p("string", "Optional: nur diese App, z. B. 'WhatsApp'"),
+                "nochmals" to p("boolean", "Nur true, wenn Lirim genau dieselbe Nachricht bewusst nochmals senden will")), listOf("an", "text")),
+        tool("handy", "Handy-Funktionen", "Akku/Netz/Lautstärke/Speicher abfragen (status), Lautstärke stellen, Musik steuern, " +
+            "Handy laut klingeln lassen um es zu finden (auch bei lautlos), Taschenlampe. Läuft im Hintergrund.",
+            mapOf("aktion" to en("Was tun", "status", "lautstaerke", "musik", "klingeln", "taschenlampe_an", "taschenlampe_aus"),
+                "wert" to p("string", "lautstaerke: Prozent 0–100; musik: pause, play, weiter, zurueck; klingeln: Sekunden (Standard 20)"),
+                "art" to en("Nur bei lautstaerke: welche", "medien", "klingelton", "wecker", "anruf")), listOf("aktion")),
+        tool("datei_herunterladen", "Datei herunterladen", "Lädt eine Datei aus dem Internet in «Downloads/Jarvis» (nur https, max. 50 MB). " +
+            "Danach mit datei_teilen verschicken oder mit medien_lesen anschauen.",
+            mapOf("url" to p("string", "https-Adresse der Datei"), "dateiname" to p("string", "Optional: Name der Datei")), listOf("url")),
+        tool("passwort_erstellen", "Passwort erstellen (Tresor)", "Bei einer Registrierung für Lirim: Jarvis erzeugt ein starkes Passwort, " +
+            "speichert es verschlüsselt im Handy und tippt es ins Passwortfeld. Du siehst es NIE. Für das Feld «Passwort wiederholen» danach passwort_einsetzen. " +
+            "Existiert für die Seite schon eines, wird es nur eingesetzt (ausser neu=true, z. B. bei «Passwort ändern»).",
+            mapOf("seite" to p("string", "Webseite oder App, z. B. 'jobs.ch'"), "benutzer" to p("string", "Benutzername/E-Mail, die Lirim dort nutzt"),
+                "id" to p("integer", "Optional: Nummer des Passwortfelds"), "neu" to p("boolean", "true = neues Passwort erzeugen, auch wenn schon eines existiert")),
+            listOf("seite")),
+        tool("passwort_einsetzen", "Passwort einsetzen (Tresor)", "Tippt das gespeicherte Passwort einer Seite ins Passwortfeld (Login oder Wiederholungsfeld). Du siehst es nicht.",
+            mapOf("seite" to p("string", "Webseite oder App, z. B. 'jobs.ch'"), "id" to p("integer", "Optional: Nummer des Passwortfelds")), listOf("seite")),
+        tool("passwoerter_auflisten", "Gespeicherte Zugänge", "Listet, für welche Seiten Jarvis ein Passwort hat (nur Seite und Benutzer, nie das Passwort).", readOnly = true),
         tool("kontaktbild_setzen", "Kontaktbild setzen (Handy)", "Setzt in einem Schritt das Profilbild (rundes Bild) eines Kontakts auf Lirims Handy – " +
             "IMMER statt durch die Kontakte-App zu klicken. Nimmt das NEUESTE Bild der Galerie (optional nur aus einem Ordner, z. B. 'WhatsApp'). " +
             "Ablauf bei «nimm das letzte Bild von X»: Bild in WhatsApp öffnen, oben auf Speichern (Pfeil) tippen, dann dieses Werkzeug aufrufen. " +
@@ -195,7 +220,7 @@ class PhoneTools(private val ctx: Context) : ToolHost {
 
     /** Werkzeuge, die etwas auf dem Handy tun – sie stoppen, wenn Lirim «Stopp» gedrückt hat. */
     private val actionTools = setOf("tippen", "tippen_xy", "lange_druecken", "text_eingeben", "scrollen", "wischen", "taste",
-        "app_oeffnen", "url_oeffnen", "whatsapp_senden", "anrufen", "ablauf", "datei_teilen", "rezept_abspielen", "kontaktbild_setzen")
+        "app_oeffnen", "url_oeffnen", "whatsapp_senden", "anrufen", "benachrichtigung_antworten", "passwort_erstellen", "passwort_einsetzen", "ablauf", "datei_teilen", "rezept_abspielen", "kontaktbild_setzen")
 
     private val screenTools = setOf("bildschirm_lesen", "screenshot", "tippen", "tippen_xy", "lange_druecken",
         "text_eingeben", "scrollen", "wischen", "taste", "warten")
@@ -260,12 +285,24 @@ class PhoneTools(private val ctx: Context) : ToolHost {
             }
             "kontakt_suchen" -> ToolResult(Contacts.describe(ctx, args.str("name")))
             "whatsapp_senden" -> {
+                val dup = if (args.bool("senden", true) && !args.bool("nochmals")) SendGuard.check(args.str("an"), args.str("text")) else null
+                if (dup != null) return ToolResult(dup, isError = true)
                 val r = whatsapp(args.str("an"), args.str("text"), args.bool("senden", true))
                 if (!r.isError && r.text.startsWith("WhatsApp an ")) {
+                    SendGuard.mark(args.str("an"), args.str("text"))
                     val name = r.text.removePrefix("WhatsApp an ").substringBefore(" (")
                     WorkNotice.hide(ctx)
                     ToolResult(r.text + "\n" + Handsfree.finish(ctx, svc, "Die WhatsApp-Nachricht an $name ist gesendet.", null))
                 } else r
+            }
+            "benachrichtigung_antworten" -> antworten(args)
+            "handy" -> handy(args)
+            "datei_herunterladen" -> Downloader.fetch(ctx, args.str("url"), args.str("dateiname")).let { ToolResult(it, isError = it.startsWith("Fehler")) }
+            "passwort_erstellen", "passwort_einsetzen" -> passwort(name == "passwort_erstellen", args)
+            "passwoerter_auflisten" -> {
+                val l = Vault.list(ctx)
+                ToolResult(if (l.isEmpty()) "Noch keine Passwörter gespeichert." else "Gespeicherte Zugänge:\n" +
+                    l.joinToString("\n") { "- ${it.site}" + (if (it.user.isNotBlank()) " (Benutzer: ${it.user})" else "") + ", seit ${Store.t(it.created)}" })
             }
             "zurueck_zu_claude" -> {
                 if (JarvisService.instance == null) ToolResult("Fehler: Bedienungshilfe aus.", isError = true)
@@ -431,6 +468,53 @@ class PhoneTools(private val ctx: Context) : ToolHost {
             }
             Thread.sleep(400)
         }
+    }
+
+    private fun antworten(args: JMap): ToolResult {
+        val to = args.str("an").trim(); val text = args.str("text").trim()
+        if (to.isBlank() || text.isBlank()) return ToolResult("Name und Text sind nötig.", isError = true)
+        if (!NotificationListener.hasAccess(ctx) || NotificationListener.instance == null)
+            return ToolResult("Benachrichtigungszugriff fehlt – Lirim muss ihn in Jarvis 2.0 erlauben. Sonst whatsapp_senden verwenden.", isError = true)
+        if (!args.bool("nochmals")) SendGuard.check(to, text)?.let { return ToolResult(it, isError = true) }
+        val hit = NotifReply.find(to, args.str("app").takeIf { it.isNotBlank() && it != "null" })
+            ?: return ToolResult("Keine aktuelle Benachrichtigung von «$to» mit Antwort-Möglichkeit. Nimm whatsapp_senden (öffnet als Pop-up).", isError = true)
+        if (!NotifReply.send(ctx, hit, text)) return ToolResult("Senden über die Benachrichtigung hat nicht geklappt. Nimm whatsapp_senden.", isError = true)
+        SendGuard.mark(to, text)
+        try { Store.get(ctx).mark(hit.pkg, hit.conv, "antwort") } catch (_: Exception) {}
+        return ToolResult("Antwort an «${hit.conv}» (${Apps.labelFor(ctx, hit.pkg)}) im Hintergrund gesendet: «$text»")
+    }
+
+    private fun handy(args: JMap): ToolResult {
+        val w = args.str("wert").takeIf { it != "null" }.orEmpty()
+        val msg = when (args.str("aktion")) {
+            "status" -> PhoneControl.status(ctx)
+            "lautstaerke" -> PhoneControl.volume(ctx, args.str("art").takeIf { it != "null" }.orEmpty(), w.filter { it.isDigit() }.toIntOrNull() ?: 50)
+            "musik" -> PhoneControl.media(ctx, w.ifBlank { "play_pause" })
+            "klingeln" -> PhoneControl.ring(ctx, w.filter { it.isDigit() }.toIntOrNull() ?: 20)
+            "taschenlampe_an" -> PhoneControl.torch(ctx, true)
+            "taschenlampe_aus" -> PhoneControl.torch(ctx, false)
+            else -> return ToolResult("Unbekannte Aktion.", isError = true)
+        }
+        return ToolResult(msg, isError = msg.startsWith("Keine") || msg.contains("nicht möglich") || msg.contains("nicht geändert"))
+    }
+
+    private fun passwort(create: Boolean, args: JMap): ToolResult {
+        if (JarvisService.instance == null) return ToolResult(ACC_OFF, isError = true)
+        val site = Vault.key(args.str("seite"))
+        if (site.isBlank()) return ToolResult("Seite fehlt.", isError = true)
+        val fg = svc.foregroundPackage()
+        if (Safety.blocked(fg)) return ToolResult(Safety.reason(Apps.labelFor(ctx, fg)), isError = true)
+        val id = if (args.has("id")) args.int("id", -1).takeIf { it > 0 } else null
+        var made = false
+        val pw = if (create && (args.bool("neu") || !Vault.has(ctx, site))) {
+            Vault.generate().also { Vault.save(ctx, site, args.str("benutzer").takeIf { it != "null" }.orEmpty(), it); made = true }
+        } else Vault.password(ctx, site)
+            ?: return ToolResult("Für «$site» ist kein Passwort gespeichert. Bei einer Registrierung passwort_erstellen verwenden; " +
+                "sonst muss Lirim es selbst eingeben.", isError = true)
+        val r = svc.typeSecret(id, pw)
+        ActionLog.add((if (made) "Neues Passwort erstellt für " else "Passwort eingesetzt für ") + site)
+        val head = if (made) "Neues Passwort für «$site» erstellt und im Tresor gespeichert. " else "Gespeichertes Passwort für «$site» verwendet. "
+        return after(head + r, 600)
     }
 
     private fun dateiTeilen(args: JMap): ToolResult {

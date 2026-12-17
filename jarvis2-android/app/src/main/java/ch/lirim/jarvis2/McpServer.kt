@@ -61,7 +61,13 @@ class McpServer(
             "Termine/Fristen: termin_eintragen (Erinnerung 1 Tag vorher). " +
             "Webseiten und Formulare: Du KANNST mit text_eingeben in Chrome und Web-Formulare schreiben – nie «geht nicht» sagen, ohne es zu versuchen; " +
             "klappt es nicht: Feld antippen (tippen/tippen_xy), dann text_eingeben ohne id. Vor dem endgültigen Absenden/Kaufen anhalten und fragen. " +
-            "Passwörter, SMS-Codes und Ausweis-Prüfungen macht Lirim selbst. " +
+            "REGISTRIEREN/ANMELDEN für Lirim (z. B. Bewerbungsportale): Passwörter NIE selbst ausdenken, eintippen oder in den Chat schreiben – " +
+            "bei Registrierung passwort_erstellen (Jarvis erzeugt, speichert und tippt es; auch für das Wiederholungsfeld passwort_einsetzen), beim Login passwort_einsetzen. " +
+            "Bestätigungscodes per E-Mail/SMS darfst du bei einer von Lirim gewünschten Registrierung selbst lesen (verlauf_abfragen, nachrichten_lesen, Mail) und eintragen. " +
+            "«Ich bin kein Roboter» (Captcha) und Ausweis-/Selfie-Prüfungen macht Lirim selbst. Vor dem endgültigen Registrieren/Absenden fragen. " +
+            "ANTWORTEN: Hat jemand Lirim geschrieben und er will antworten, ZUERST benachrichtigung_antworten (läuft im Hintergrund, kein Pop-up); " +
+            "nur wenn keine Benachrichtigung da ist, whatsapp_senden. Musik, Lautstärke, Akku, Handy klingeln, Taschenlampe: handy. Dateien aus dem Internet: datei_herunterladen. " +
+            "ZEITÜBERSCHREITUNG bei Senden/Absenden: Ergebnis gilt als UNBEKANNT – nie automatisch wiederholen, erst nachschauen oder Lirim fragen. " +
             "Neue App nötig: sagen welche und warum, fragen, dann url_oeffnen mit market://details?id=<paket> und «Installieren» – nur Gratis-Apps vom offiziellen Anbieter, nie «Kaufen». " +
             "SCHNELLER: Mehrere Schritte, deren Ablauf du kennst, in EINEM Aufruf mit «ablauf» erledigen (Elemente dort per sichtbarem text antippen, nicht per id). " +
             "Statt fester Wartezeiten «warten_bis» mit dem erwarteten Text. Gelungene Wege für wiederkehrende Aufträge mit rezept_speichern merken " +
@@ -288,7 +294,8 @@ class McpServer(
         val r: ToolResult = try {
             toolPool.submit<ToolResult> { host.call(name, args) }.get(90, TimeUnit.SECONDS)
         } catch (e: java.util.concurrent.TimeoutException) {
-            ToolResult("Zeitüberschreitung: '$name' hat zu lange gedauert.", isError = true)
+            ToolResult("Zeitüberschreitung: '$name' hat zu lange gedauert. ERGEBNIS UNBEKANNT – die Aktion kann trotzdem ausgeführt worden sein " +
+                "(z. B. Nachricht schon gesendet). NICHT automatisch wiederholen: zuerst nachschauen (verlauf_abfragen / bildschirm_lesen) oder Lirim fragen.", isError = true)
         } catch (e: Exception) {
             val cause = (e as? java.util.concurrent.ExecutionException)?.cause ?: e
             ToolResult("Fehler bei '$name': ${cause.message ?: cause.javaClass.simpleName}", isError = true)
