@@ -32,6 +32,10 @@ object Prefs {
     fun paused(c: Context) = p(c).getBoolean("paused", false)
     fun setPaused(c: Context, v: Boolean) = p(c).edit().putBoolean("paused", v).apply()
 
+    /** Apps als kleines Fenster über Claude öffnen (sonst Vollbild). */
+    fun popup(c: Context) = p(c).getBoolean("popup", true)
+    fun setPopup(c: Context, v: Boolean) = p(c).edit().putBoolean("popup", v).apply()
+
     fun connectorUrl(c: Context): String {
         val base = tunnelUrl(c)
         return if (base.isEmpty()) "" else base + secretPath(c)

@@ -35,7 +35,11 @@ object Apps {
         pkg
     }
 
-    fun open(ctx: Context, name: String): String {
+    /** Paket der zuletzt geöffneten App. */
+    @Volatile var lastOpened: String = ""
+        private set
+
+    fun open(ctx: Context, name: String, popup: Boolean = false): String {
         val q = name.trim().lowercase()
         val apps = launchables(ctx)
         val m = apps.firstOrNull { it.pkg.equals(name.trim(), ignoreCase = true) }
@@ -48,7 +52,8 @@ object Apps {
         val intent = ctx.packageManager.getLaunchIntentForPackage(m.pkg)
             ?: return "Gabim: aplikacioni ${m.label} nuk mund të hapet."
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        ctx.startActivity(intent)
+        lastOpened = m.pkg
+        Popup.start(ctx, intent, popup && m.pkg != Popup.CLAUDE)
         return "Aplikacioni ${m.label} u hap."
     }
 }

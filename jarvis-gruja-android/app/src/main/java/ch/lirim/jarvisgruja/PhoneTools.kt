@@ -12,6 +12,7 @@ import android.provider.AlarmClock
 class PhoneTools(private val ctx: Context) : ToolHost {
 
     companion object {
+        private const val WA_SENT = "WhatsApp u dërgua te"
         const val ACC_OFF = "Ndihma e qasjes e Jarvis është tani e FIKUR (p.sh. për TWINT). " +
             "Veprimet në ekran nuk punojnë – leximi (nachrichten_lesen, verlauf_abfragen, offene_unterhaltungen, kalender_lesen) " +
             "dhe briefing_speichern punojnë ende. Thuaji të prekë çelësin «Jarvis» në menunë e shpejtë."
@@ -39,8 +40,13 @@ class PhoneTools(private val ctx: Context) : ToolHost {
 
     private val defs: List<JMap> = listOf(
         tool("apps_auflisten", "Lista e aplikacioneve", "Liston të gjitha aplikacionet në telefon me emër dhe emër paketi.", readOnly = true),
-        tool("app_oeffnen", "Hap aplikacionin (telefon)", "Hap në telefon një aplikacion sipas emrit (p.sh. 'WhatsApp', 'Instagram', 'YouTube'). Pastaj kthen ekranin e ri.",
-            mapOf("name" to p("string", "Emri i aplikacionit ose emri i paketës")), listOf("name")),
+        tool("app_oeffnen", "Hap aplikacionin (telefon)", "Hap në telefon një aplikacion sipas emrit (p.sh. 'WhatsApp', 'Instagram', 'YouTube'). Pastaj kthen ekranin e ri. " +
+            "Hapet si dritare e vogël mbi Claude, kur është e mundur. Në fund të detyrës: zurueck_zu_claude.",
+            mapOf("name" to p("string", "Emri i aplikacionit ose emri i paketës"),
+                "ekran_i_plote" to p("boolean", "true = hape në ekran të plotë (kur ajo do ta përdorë vetë: YouTube, navigim, kamera)")), listOf("name")),
+        tool("zurueck_zu_claude", "Kthehu te Claude", "Mbyll dritaret e vogla dhe e sjell aplikacionin Claude përsëri përpara (e njëjta bisedë). " +
+            "Thirre në fund të ÇDO detyre ku ke hapur ose përdorur aplikacione – përveç kur ajo do ta shikojë ose përdorë vetë aplikacionin " +
+            "(YouTube, muzikë, navigim, kamera, thirrje) ose kur duhet të prekë vetë diçka (Dërgo, fjalëkalim, kod)."),
         tool("bildschirm_lesen", "Lexo ekranin", "Lexon ekranin aktual të telefonit si listë elementesh me numra [id], me tekst dhe veti (k = mund të preket).", readOnly = true),
         tool("screenshot", "Screenshot", "Bën një foto të ekranit. Përdore kur lista e elementeve është bosh ose e paqartë (p.sh. lojëra, harta, fotografi).", readOnly = true),
         tool("tippen", "Prek", "Prek një element: me numër (id) nga bildschirm_lesen OSE me tekstin e dukshëm.",
@@ -162,6 +168,7 @@ class PhoneTools(private val ctx: Context) : ToolHost {
         if (Prefs.paused(ctx)) return ToolResult("Jarvis është në pauzë. Mund të ndizet përsëri në aplikacionin Jarvis.", isError = true)
         if (name in screenTools && JarvisService.instance == null) return ToolResult(ACC_OFF, isError = true)
         if (name == "whatsapp_senden" && JarvisService.instance == null) return ToolResult(ACC_OFF, isError = true)
+        if (name in setOf("app_oeffnen", "url_oeffnen", "whatsapp_senden", "dokument_dergo") && JarvisService.instance != null) Return.begin()
         if (name in screenTools && name != "taste") {
             val fg = svc.foregroundPackage()
             if (Safety.blocked(fg)) return ToolResult(Safety.reason(Apps.labelFor(ctx, fg)), isError = true)
@@ -169,8 +176,13 @@ class PhoneTools(private val ctx: Context) : ToolHost {
         return when (name) {
             "apps_auflisten" -> ToolResult(Apps.list(ctx))
             "app_oeffnen" -> {
-                val msg = Apps.open(ctx, args.str("name"))
-                if (msg.startsWith("Aplikacioni ") && msg.endsWith(" u hap.")) after(msg, 2000) else ToolResult(msg, isError = true)
+                val popup = !args.bool("ekran_i_plote") && Popup.wanted(ctx)
+                val msg = Apps.open(ctx, args.str("name"), popup)
+                if (msg.startsWith("Aplikacioni ") && msg.endsWith(" u hap.")) after(msg + popupNote(popup, Apps.lastOpened), 2000) else ToolResult(msg, isError = true)
+            }
+            "zurueck_zu_claude" -> {
+                if (JarvisService.instance == null) ToolResult(ACC_OFF, isError = true)
+                else { val msg = Return.finish(svc); ToolResult(msg, isError = msg.startsWith("Gabim")) }
             }
             "bildschirm_lesen" -> ToolResult(svc.readScreen())
             "screenshot" -> {
@@ -206,11 +218,16 @@ class PhoneTools(private val ctx: Context) : ToolHost {
                 after("U prit.", 0)
             }
             "url_oeffnen" -> {
-                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(args.str("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                after("Lidhja u hap.", 2000)
+                val popup = Popup.wanted(ctx)
+                Popup.start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(args.str("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), popup)
+                after("Lidhja u hap." + popupNote(popup, null), 2000)
             }
             "kontakt_suchen" -> ToolResult(Contacts.describe(ctx, args.str("name")))
-            "whatsapp_senden" -> whatsapp(args.str("an"), args.str("text"), args.bool("senden", true))
+            "whatsapp_senden" -> {
+                val r = whatsapp(args.str("an"), args.str("text"), args.bool("senden", true))
+                // Gesendet: gleich zurück zu Claude, ohne dass Claude daran denken muss
+                if (r.isError || !r.text.startsWith(WA_SENT)) r else ToolResult(r.text + "\n" + Return.finish(svc))
+            }
             "kontaktbild_setzen" -> contactPhoto(args.str("kontakt"), args.str("ordner"), args.bool("nur_zeigen"))
             "anrufen" -> ToolResult(Contacts.call(ctx, args.str("wen")))
             "nachrichten_lesen" -> ToolResult(
@@ -373,6 +390,16 @@ class PhoneTools(private val ctx: Context) : ToolHost {
         return ToolResult("$msg\n\nEkrani aktual:\n${svc.readScreen()}", isError = failed)
     }
 
+    /** Merkt sich, ob die App wirklich als kleines Fenster läuft, damit sie am Schluss geschlossen werden kann. */
+    private fun popupNote(requested: Boolean, pkg: String?): String {
+        if (!requested || JarvisService.instance == null) return ""
+        svc.waitSettled(2500)
+        val app = pkg?.takeIf { it.isNotBlank() } ?: svc.foregroundPackage()
+        if (!svc.isPopup(app) || !svc.claudeVisible()) return " (Në ekran të plotë – në fund zurueck_zu_claude.)"
+        Return.openedPopup(app)
+        return " (Dritare e vogël mbi Claude – në fund zurueck_zu_claude.)"
+    }
+
     private fun contactPhoto(who: String, folder: String, previewOnly: Boolean): ToolResult {
         if (who.isBlank()) return ToolResult("Gabim: mungon emri i kontaktit.", isError = true)
         if (!ContactPhoto.canReadImages(ctx) || !ContactPhoto.canWrite(ctx))
@@ -400,8 +427,10 @@ class PhoneTools(private val ctx: Context) : ToolHost {
             ctx.packageManager.getLaunchIntentForPackage(it) != null
         } ?: return ToolResult("Gabim: WhatsApp nuk është i instaluar.", isError = true)
         val uri = Uri.parse("https://wa.me/$digits?text=" + Uri.encode(text))
-        ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val popup = Popup.wanted(ctx)
+        Popup.start(ctx, Intent(Intent.ACTION_VIEW, uri).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), popup)
         svc.waitSettled(4000)
+        if (popup && svc.isPopup(pkg)) Return.openedPopup(pkg)
         if (!send) return after("Biseda me ${hit.name} (${hit.number}) u hap, teksti u shkrua – ende NUK është dërguar.", 0)
 
         val sendLabel = Regex("^(senden|send|envoyer|dërgo)$", RegexOption.IGNORE_CASE)
@@ -418,7 +447,7 @@ class PhoneTools(private val ctx: Context) : ToolHost {
         svc.waitSettled(2500)
         val left = svc.editText().orEmpty().trim()
         return if (left.isEmpty() || left != text.trim()) {
-            ToolResult("WhatsApp u dërgua te ${hit.name} (${hit.number}): «$text»")
+            ToolResult("$WA_SENT ${hit.name} (${hit.number}): «$text»")
         } else {
             after("Gabim: u prek Dërgo, por teksti është ende në fushë – kontrollo.", 0)
         }

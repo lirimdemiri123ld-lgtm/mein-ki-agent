@@ -43,7 +43,7 @@ class MainActivity : Activity() {
     private lateinit var docsText: TextView
     private lateinit var tunnelCmd: TextView
 
-    private fun cmd() = TunnelRules.command(Prefs.tunnelUrl(this), Prefs.PORT)
+    private fun cmd() = TunnelRules.setupCommand(Prefs.tunnelUrl(this), Prefs.PORT)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -137,7 +137,7 @@ class MainActivity : Activity() {
         box.addView(hint("Çelësi është gri («cilësim i kufizuar»)? Cilësimet → Aplikacionet → Jarvis → ⋮ lart djathtas → «Lejo cilësimet e kufizuara». Pastaj provo përsëri."))
 
         section(box, "2  Nis tunelin (Termux)")
-        box.addView(hint("Që Claude të arrijë telefonin, tuneli ngrok duhet të punojë në Termux. Nëse lart shkruan «Tuneli është FIKUR», kopjo këtë komandë, ngjite në Termux te ~ $ dhe shtyp Enter. Kur shfaqet «started tunnel», punon:"))
+        box.addView(hint("Që Claude të arrijë telefonin, tuneli ngrok duhet të punojë në Termux. VETËM NJË HERË: 1) prek «Lejo rinisjen automatike», 2) kopjo komandën, 3) në Termux prek CTRL dhe pastaj c, ngjite komandën dhe shtyp Enter. Kur shfaqet «Jarvis: tuneli po punon», është gati. Pastaj Jarvis e rinis tunelin vetë:"))
         tunnelCmd = TextView(this).apply {
             text = cmd()
             typeface = Typeface.MONOSPACE
@@ -148,10 +148,23 @@ class MainActivity : Activity() {
             setTextIsSelectable(true)
         }
         box.addView(tunnelCmd)
+        box.addView(button("Lejo rinisjen automatike") {
+            if (TunnelStarter.allowed(this)) toast("Është lejuar tashmë ✅")
+            else requestPermissions(arrayOf(TunnelStarter.PERMISSION), 3)
+        })
         box.addView(button("Kopjo komandën dhe hap Termux") {
             copy("Komanda", cmd())
             val i = packageManager.getLaunchIntentForPackage("com.termux")
             if (i != null) startActivity(i) else toast("U kopjua. Termux nuk është ende i instaluar.")
+        })
+        box.addView(button("Rinis tunelin tani", secondary = true) {
+            if (!TunnelStarter.allowed(this)) { toast("Prek fillimisht «Lejo rinisjen automatike»."); return@button }
+            toast("Po e rinis tunelin … rreth 20 sekonda.")
+            Thread {
+                TunnelStarter.restart(this, force = true)
+                Thread.sleep(18_000)
+                checkTunnel()
+            }.start()
         })
         box.addView(hint("Termux duhet të mbetet i hapur në sfond: mos e fshi, mos prek «Exit», bateria e Termux «Pa kufizim». Adresa jote fikse e ngrok (zakonisht nuk ndryshon):"))
         tunnel = EditText(this).apply {
@@ -237,6 +250,12 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, on -> Prefs.setPaused(this@MainActivity, on); ActionLog.add(if (on) "Në pauzë" else "Vazhdon"); refresh() }
         }
         box.addView(pause)
+        box.addView(Switch(this).apply {
+            text = "Hapi aplikacionet si dritare e vogël mbi Claude"
+            textSize = 15f
+            isChecked = Prefs.popup(this@MainActivity)
+            setOnCheckedChangeListener { _, on -> Prefs.setPopup(this@MainActivity, on) }
+        })
         box.addView(button("Krijo çelës të ri sekret", secondary = true) {
             AlertDialog.Builder(this)
                 .setTitle("Të krijohet çelës i ri?")
@@ -303,6 +322,7 @@ class MainActivity : Activity() {
             "${mark(svc != null)} Ndihma e qasjes ${if (svc != null) "e ndezur" else "e fikur – ndize te hapi 1"}",
             "${mark(server)} Serveri ${if (server) "punon (porta ${Prefs.PORT})" else "nuk punon"}",
             TunnelCheck.statusLine(this),
+            "${mark(TunnelStarter.allowed(this))} Rinisja automatike e tunelit${if (TunnelStarter.allowed(this)) "" else " – lejo te hapi 2"}",
             "${mark(Contacts.canRead(this))} Kontaktet",
             "${mark(ContactPhoto.canWrite(this) && ContactPhoto.canReadImages(this))} Fotot e kontakteve (foto + kontakte)",
             "${mark(NotificationListener.hasAccess(this))} Njoftimet (të regjistruara: ${try { Store.get(this).count() } catch (_: Exception) { 0 }})",

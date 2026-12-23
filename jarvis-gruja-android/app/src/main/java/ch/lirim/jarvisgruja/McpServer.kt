@@ -75,7 +75,12 @@ class McpServer(
             " Aplikacione të reja: nëse për një punë duhet një aplikacion (p.sh. i Postës, SBB, i shkollës, i sigurimit), " +
             "thuaj cilin dhe pse, pyete, pastaj url_oeffnen me market://details?id=<paketa> (ose kërko në Play Store) dhe prek «Installieren». " +
             "Vetëm aplikacione falas dhe nga botuesi zyrtar; kurrë mos prek «Kaufen»/pagesa. Pas instalimit: hap aplikacionin, " +
-            "plotëso emrin/e-mailin për regjistrim ose prek «Mit Google anmelden»; fjalëkalimin, kodet SMS dhe verifikimin me foto/ID i bën VETË ajo."
+            "plotëso emrin/e-mailin për regjistrim ose prek «Mit Google anmelden»; fjalëkalimin, kodet SMS dhe verifikimin me foto/ID i bën VETË ajo." +
+            " KTHIMI TE CLAUDE (gjithmonë): sapo të kryhet një detyrë ku ke hapur ose përdorur aplikacione, thirr në fund zurueck_zu_claude, " +
+            "që ajo të kthehet vetë te kjo bisedë; pastaj thuaj shkurt çka u krye. whatsapp_senden kthehet vetë. " +
+            "MOS u kthe kur ajo do ta shikojë ose përdorë vetë aplikacionin (YouTube, muzikë, navigim, kamera, thirrje – atëherë app_oeffnen me ekran_i_plote=true) " +
+            "ose kur duhet të prekë vetë diçka (Dërgo, fjalëkalim, kod). " +
+            "Aplikacionet hapen si dritare e vogël mbi Claude; aty ka pak vend, prandaj lëviz më shpesh."
     }
 
     @Volatile private var server: ServerSocket? = null

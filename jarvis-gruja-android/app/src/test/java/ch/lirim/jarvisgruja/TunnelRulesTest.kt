@@ -22,7 +22,8 @@ class TunnelRulesTest {
     @Test fun warnsOnSecondFailureAndInTheEvening() {
         assertEquals(Alert.KEINE, TunnelRules.alert(State.AUS, 1, false))
         assertEquals(Alert.KEINE, TunnelRules.alert(State.AUS, 1, true))
-        assertEquals(Alert.TUNNEL_AUS, TunnelRules.alert(State.AUS, 2, false))
+        assertEquals(Alert.KEINE, TunnelRules.alert(State.AUS, 2, false))
+        assertEquals(Alert.TUNNEL_AUS, TunnelRules.alert(State.AUS, 3, false))
         assertEquals(Alert.KEINE, TunnelRules.alert(State.AUS, 9, false))
         assertEquals(Alert.TUNNEL_AUS, TunnelRules.alert(State.AUS, 9, true))
         assertEquals(Alert.KEINE, TunnelRules.alert(State.OFFLINE, 0, false))
@@ -31,10 +32,10 @@ class TunnelRulesTest {
     }
 
     @Test fun nextCheckHitsTheEvening() {
-        assertEquals(at(12, 30), TunnelRules.nextCheck(at(12, 0), 0))
-        assertEquals(at(12, 5), TunnelRules.nextCheck(at(12, 0), 1))
-        assertEquals(at(21, 0), TunnelRules.nextCheck(at(20, 45), 0))
-        assertEquals(at(21, 30), TunnelRules.nextCheck(at(21, 0), 0))
+        assertEquals(at(12, 15), TunnelRules.nextCheck(at(12, 0), 0))
+        assertEquals(at(12, 1), TunnelRules.nextCheck(at(12, 0), 1))
+        assertEquals(at(21, 0), TunnelRules.nextCheck(at(20, 50), 0))
+        assertEquals(at(21, 15), TunnelRules.nextCheck(at(21, 0), 0))
     }
 
     @Test fun chatLink() {
@@ -48,10 +49,12 @@ class TunnelRulesTest {
         assertFalse(TunnelRules.quiet(21)); assertFalse(TunnelRules.quiet(7))
     }
 
-    @Test fun commandUsesFixedNgrokAddressOnly() {
-        assertEquals("termux-wake-lock; SSL_CERT_FILE=\$PREFIX/etc/tls/cert.pem termux-chroot ngrok http 8765 --url=https://a-b.ngrok-free.dev --log=stdout",
-            TunnelRules.command("https://a-b.ngrok-free.dev", 8765))
-        assertFalse(TunnelRules.command("", 8765).contains("--url"))
-        assertFalse(TunnelRules.command("https://x.ngrok.dev; rm -rf ~", 8765).contains("rm -rf"))
+    @Test fun scriptUsesFixedNgrokAddressOnly() {
+        val ok = TunnelRules.script("https://a-b.ngrok-free.dev", 8765)
+        assertTrue(ok.any { it.contains("termux-chroot ngrok http 8765 --url=https://a-b.ngrok-free.dev --log=stdout") })
+        assertFalse(ok.any { it.contains("'") }) // würde die Anführung in setupCommand brechen
+        assertFalse(TunnelRules.setupCommand("", 8765).contains("--url"))
+        assertFalse(TunnelRules.setupCommand("https://x.ngrok.dev; rm -rf ~", 8765).contains("rm -rf"))
+        assertFalse(TunnelRules.setupCommand("https://a-b.ngrok-free.dev", 8765).contains("\n"))
     }
 }

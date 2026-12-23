@@ -19,7 +19,7 @@ import java.util.Locale
 
 /**
  * Prüft, ob Claude das Handy wirklich erreicht: ruft die eigene Tunnel-Adresse von aussen auf (/health, ohne Schlüssel).
- * Läuft beim Öffnen der App, alle 30 Minuten und abends gegen 21 Uhr; warnt per Mitteilung, wenn der Tunnel aus ist.
+ * Läuft beim Öffnen der App, alle 15 Minuten, bei neuem Netz und abends gegen 21 Uhr; startet den Tunnel selbst neu und warnt per Mitteilung, wenn der Tunnel aus ist.
  */
 object TunnelCheck {
     private const val CHANNEL = "jarvis_tunnel"
@@ -37,7 +37,7 @@ object TunnelCheck {
         val at = if (t == 0L) "" else " (kontrolluar ${SimpleDateFormat("HH:mm", Locale.GERMAN).format(Date(t))})"
         return when (state(c)) {
             TunnelRules.State.OK -> "✅ Tuneli punon – Claude e arrin telefonin tënd$at"
-            TunnelRules.State.AUS -> "❌ Tuneli është FIKUR – nise përsëri te hapi 2$at"
+            TunnelRules.State.AUS -> "❌ Tuneli është FIKUR – Jarvis po e rinis vetë; nëse s'ndihmon: hapi 2$at"
             TunnelRules.State.OFFLINE -> "❌ Nuk ka internet – Claude nuk e arrin telefonin$at"
             TunnelRules.State.KEINE_ADRESSE -> "⚪ Mungon adresa e tunelit – hapi 2"
             TunnelRules.State.UNBEKANNT -> "⏳ Tuneli po kontrollohet …"
@@ -75,9 +75,10 @@ object TunnelCheck {
     @Synchronized
     fun run(context: Context): TunnelRules.State {
         val c = context.applicationContext
-        McpHub.ensure(c)
+        McpHub.heal(c)
         val old = state(c)
-        val s = probe(c)
+        var s = probe(c)
+        if (s == TunnelRules.State.AUS) { Thread.sleep(4000); s = probe(c) } // ein einzelner Aussetzer zählt nicht
         val now = System.currentTimeMillis()
         val fails = if (s == TunnelRules.State.AUS) p(c).getInt("fails", 0) + 1 else 0
         val cal = Calendar.getInstance().apply { timeInMillis = now }
@@ -97,6 +98,7 @@ object TunnelCheck {
             else -> {}
         }
         if (s == TunnelRules.State.OK || s == TunnelRules.State.KEINE_ADRESSE) c.getSystemService(NotificationManager::class.java).cancel(NOTIF_ID)
+        if (s == TunnelRules.State.AUS) TunnelStarter.restart(c)
         if (alert != TunnelRules.Alert.KEINE) warn(c, alert, TunnelRules.quiet(hour))
         schedule(c, TunnelRules.nextCheck(now, fails))
         return s
@@ -115,7 +117,7 @@ object TunnelCheck {
         val open = PendingIntent.getActivity(c, 32, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val off = alert == TunnelRules.Alert.TUNNEL_AUS
-        val text = if (off) "Pa tunel nuk ka briefing nga Claude. Prek, pastaj te hapi 2 kopjo komandën dhe nise në Termux."
+        val text = if (off) "Pa tunel nuk ka briefing nga Claude. Jarvis nuk arriti ta rinisë vetë. Prek, pastaj te hapi 2 kopjo komandën dhe nise në Termux."
             else "Telefoni yt është pa internet. Pa internet nesër nuk ka briefing nga Claude."
         nm.cancel(NOTIF_ID)
         nm.notify(NOTIF_ID, Notification.Builder(c, if (quiet) CHANNEL_QUIET else CHANNEL)
@@ -135,7 +137,7 @@ class TunnelCheckReceiver : BroadcastReceiver() {
         Thread {
             try { TunnelCheck.run(context) } catch (e: Exception) {
                 ActionLog.add("Kontrolli i tunelit: ${e.message}")
-                TunnelCheck.schedule(context, System.currentTimeMillis() + 30 * 60_000L)
+                TunnelCheck.schedule(context, System.currentTimeMillis() + 15 * 60_000L)
             } finally { pending.finish() }
         }.start()
     }

@@ -45,8 +45,97 @@ class JarvisService : AccessibilityService() {
 
     fun startMcp() = McpHub.ensure(this)
 
-    /** Paketname der App im Vordergrund. */
-    fun foregroundPackage(): String = rootInActiveWindow?.packageName?.toString() ?: ""
+    /** Paketname der App im Vordergrund (ein Pop-up über Claude zählt als Vordergrund). */
+    fun foregroundPackage(): String = topApp() ?: rootInActiveWindow?.packageName?.toString() ?: ""
+
+    // ---------------------------------------------------------------- Fenster (Pop-up über Claude)
+
+    private class AppWin(val pkg: String, val bounds: Rect, val focused: Boolean, val root: AccessibilityNodeInfo)
+
+    /** Alle App-Fenster auf dem Bildschirm, vorderstes zuerst. */
+    private fun appWindows(): List<AppWin> {
+        val out = mutableListOf<AppWin>()
+        try {
+            for (w in windows) {
+                if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                val r = w.root ?: continue
+                val b = Rect()
+                w.getBoundsInScreen(b)
+                out.add(AppWin(r.packageName?.toString() ?: "", b, w.isFocused || w.isActive, r))
+            }
+        } catch (_: Exception) {}
+        return out
+    }
+
+    private fun screenArea(): Long = resources.displayMetrics.let { it.widthPixels.toLong() * it.heightPixels }
+
+    private fun isBig(b: Rect) = b.width().toLong() * b.height() >= screenArea() * 15 / 100
+
+    private fun isWindowed(b: Rect): Boolean {
+        val dm = resources.displayMetrics
+        return b.width() < dm.widthPixels * 0.95 || b.height() < dm.heightPixels * 0.85
+    }
+
+    /** Vorderste App; liegt ein anderes App-Fenster über Claude, zählt dieses. */
+    private fun topApp(): String? {
+        val wins = appWindows()
+        if (wins.isEmpty()) return null
+        return (wins.firstOrNull { it.pkg != Popup.CLAUDE && it.pkg != packageName && isBig(it.bounds) } ?: wins.first()).pkg
+    }
+
+    /** Ist die Claude-App gerade (auch teilweise) auf dem Bildschirm? */
+    fun claudeVisible(): Boolean = appWindows().any { it.pkg == Popup.CLAUDE }
+
+    /** Claude sichtbar und kein anderes App-Fenster davor. */
+    fun claudeOnTop(): Boolean {
+        val wins = appWindows()
+        return wins.any { it.pkg == Popup.CLAUDE } && wins.none { it.pkg != Popup.CLAUDE && isBig(it.bounds) }
+    }
+
+    /** Läuft diese App gerade als kleines Fenster (Pop-up)? */
+    fun isPopup(pkg: String): Boolean = appWindows().any { it.pkg == pkg && isWindowed(it.bounds) }
+
+    /** Ein Pop-up hat erst nach einer Berührung den Fokus: harmlose Stelle im Fenster antippen (Titeltext, nie die Griffleiste oben). */
+    private fun focusPopup(w: AppWin) {
+        var target: Rect? = null
+        fun find(n: AccessibilityNodeInfo, depth: Int) {
+            if (target != null || depth > 40) return
+            if (n.isVisibleToUser && !n.isClickable && !n.isEditable && !n.text.isNullOrBlank()) {
+                val r = Rect(); n.getBoundsInScreen(r)
+                if (r.top > w.bounds.top + w.bounds.height() * 0.06 && r.bottom < w.bounds.top + w.bounds.height() * 0.30) { target = r; return }
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { find(it, depth + 1) }
+        }
+        find(w.root, 0)
+        val t = target
+        if (t != null) tapXY(t.centerX().toFloat(), t.centerY().toFloat())
+        else tapXY((w.bounds.left + w.bounds.width() * 0.08).toFloat(), (w.bounds.top + w.bounds.height() * 0.12).toFloat())
+        Thread.sleep(350)
+    }
+
+    /** Schliesst die Pop-up-Fenster dieser Apps mit «Zurück». true = alle weg. */
+    fun closePopups(pkgs: Collection<String>): Boolean {
+        repeat(10) {
+            val open = appWindows().filter { it.pkg in pkgs && isWindowed(it.bounds) }
+            if (open.isEmpty()) return true
+            // «Zurück» geht an das aktive Fenster – zuerst das Pop-up antippen, damit es Claude nicht trifft
+            val w = open.first()
+            if (!w.focused) focusPopup(w)
+            val again = appWindows().firstOrNull { it.pkg == w.pkg && isWindowed(it.bounds) } ?: return@repeat
+            if (!again.focused && appWindows().any { it.pkg == Popup.CLAUDE && it.focused }) return false
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            Thread.sleep(600)
+        }
+        return appWindows().none { it.pkg in pkgs && isWindowed(it.bounds) }
+    }
+
+    /** Holt die Claude-App wieder in den Vordergrund (gleicher Chat). */
+    fun backToClaude(): Boolean {
+        val i = packageManager.getLaunchIntentForPackage(Popup.CLAUDE) ?: return false
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        startActivity(i)
+        return true
+    }
 
     @Volatile private var lastEvent = 0L
 
@@ -128,6 +217,9 @@ class JarvisService : AccessibilityService() {
             nodes.clear()
             val roots = mutableListOf<AccessibilityNodeInfo>()
             var keyboard = false
+            val top = topApp()
+            // Liegt ein Pop-up über Claude, wird nur das Pop-up gelesen (Claude dahinter bleibt offen)
+            val overClaude = top != null && top != Popup.CLAUDE && claudeVisible()
             try {
                 for (w in windows) {
                     // Die Tastatur (≈ 40 Tasten) wird nicht mitgeschickt – spart bei jedem Schritt viele Tokens
@@ -138,18 +230,22 @@ class JarvisService : AccessibilityService() {
                         else -> false
                     }
                     if (!keep) continue
-                    w.root?.let { roots.add(it) }
+                    val wr = w.root ?: continue
+                    if (overClaude && w.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                        wr.packageName?.toString() == Popup.CLAUDE) continue
+                    roots.add(wr)
                 }
             } catch (e: Exception) {
                 // ignorieren, Fallback unten
             }
             if (roots.isEmpty()) rootInActiveWindow?.let { roots.add(it) }
 
-            val pkg = rootInActiveWindow?.packageName?.toString() ?: "?"
+            val pkg = top ?: rootInActiveWindow?.packageName?.toString() ?: "?"
             val dm = resources.displayMetrics
             sb.append("Aplikacioni në ekran: ").append(Apps.labelFor(this, pkg))
                 .append(" (").append(pkg).append(")")
                 .append(", ekrani ").append(dm.widthPixels).append("x").append(dm.heightPixels).append(" px\n")
+            if (overClaude) sb.append("(Dritare e vogël mbi Claude – Claude mbetet hapur prapa)\n")
 
             for (r in roots) {
                 val rp = r.packageName?.toString() ?: ""
